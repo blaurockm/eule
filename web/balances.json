@@ -1,42 +1,42 @@
 {
-  "generated_at": "2026-12-09T12:18:09",
+  "generated_at": "2026-12-16T15:44:27",
   "global": {
-    "broker_total": 15974.46,
+    "broker_total": 10764.39,
     "giro_total": 60.25,
-    "total_pnl": -46.74,
-    "total_expenses": 3968.55,
+    "total_pnl": -5168.6,
+    "total_expenses": 4056.76,
     "total_deposits": 20050.0,
-    "cagr": -0.0869,
+    "cagr": -0.2202,
     "currency": "EUR",
     "holder_balances": {
       "A": {
         "name": "Markus Blaurock",
-        "balance": 3037.68,
-        "balance_broker": 3026.27,
-        "balance_giro": 11.41
+        "balance": -79.54,
+        "balance_broker": -79.1,
+        "balance_giro": -0.44
       },
       "B": {
         "name": "CaH",
-        "balance": 12997.03,
-        "balance_broker": 12948.19,
-        "balance_giro": 48.84
+        "balance": 10904.18,
+        "balance_broker": 10843.49,
+        "balance_giro": 60.69
       }
     },
     "recent_trades": [
       {
+        "date": "2026-12-15",
+        "count": 2,
+        "pnl_eur": 245.3
+      },
+      {
+        "date": "2026-12-14",
+        "count": 2,
+        "pnl_eur": -5367.16
+      },
+      {
         "date": "2026-12-08",
         "count": 2,
         "pnl_eur": 215.39
-      },
-      {
-        "date": "2026-12-07",
-        "count": 2,
-        "pnl_eur": 187.65
-      },
-      {
-        "date": "2026-12-01",
-        "count": 2,
-        "pnl_eur": 243.14
       }
     ]
   },
@@ -44,19 +44,19 @@
     "dmhwYYmsI84GmTrGysK-nJuPtOlGCPmUQX9Yi5h4Zmo": {
       "holder_id": "A",
       "name": "Markus Blaurock",
-      "as_of": "2026-12-09",
-      "pnl_share": -28.04,
+      "as_of": "2026-12-16",
+      "pnl_share": -3101.16,
       "pnl_share_pct": 0.6,
-      "expenses_share": 1984.28,
+      "expenses_share": 2028.38,
       "expenses_share_pct": 0.5
     },
     "Q-mrNa3YMHRJh1PrYQt-bPAJHcATYupYEchWp6qG3fc": {
       "holder_id": "B",
       "name": "CaH",
-      "as_of": "2026-12-09",
-      "pnl_share": -18.7,
+      "as_of": "2026-12-16",
+      "pnl_share": -2067.44,
       "pnl_share_pct": 0.4,
-      "expenses_share": 1984.28,
+      "expenses_share": 2028.38,
       "expenses_share_pct": 0.5
     }
   }
