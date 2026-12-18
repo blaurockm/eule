@@ -15,6 +15,7 @@ from eule.bestand import cli as bestand
 from eule.bewertung import cli as bewertung
 from eule.citrini import cli as citrini
 from eule.pipeline import cli as pipeline
+from eule.screener import cli as screener
 from eule.betrieb import cli as betrieb
 
 app = typer.Typer(
@@ -43,6 +44,7 @@ app.command(name="pnl-override")(bewertung.pnl_override)
 # ── Pipeline: Was kommt als naechstes? ───────────────
 app.add_typer(pipeline.ep_app)
 app.add_typer(citrini.citrini_app)
+app.add_typer(screener.screener_app)
 
 # ── Betrieb: Laeuft alles? ──────────────────────────
 app.add_typer(betrieb.config_app)

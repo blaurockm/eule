@@ -1,0 +1,55 @@
+"""Screener-Universum aus universe.yaml laden."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+UNIVERSE_FILE = Path(__file__).with_name("universe.yaml")
+
+
+@dataclass(frozen=True)
+class IndexSpec:
+    """Ein Index des Screener-Universums."""
+
+    key: str
+    name: str
+    country: str
+    currency: str
+    strike_step: float
+    ibkr_symbol: str
+    ibkr_conid: str | None = None
+
+
+@dataclass(frozen=True)
+class ScreenParams:
+    """Band (Abstand unter Kurs) und Fenster (Restlaufzeit) des Screeners."""
+
+    min_distance_pct: float
+    max_distance_pct: float
+    min_dte: int
+    max_dte: int
+
+
+def load_universe(path: Path | None = None) -> tuple[ScreenParams, dict[str, IndexSpec]]:
+    """Liest Parameter und Indizes aus der Universe-Datei."""
+    raw = yaml.safe_load((path or UNIVERSE_FILE).read_text())
+    params = ScreenParams(
+        min_distance_pct=float(raw["band"]["min_distance_pct"]),
+        max_distance_pct=float(raw["band"]["max_distance_pct"]),
+        min_dte=int(raw["window"]["min_dte"]),
+        max_dte=int(raw["window"]["max_dte"]),
+    )
+    indices: dict[str, IndexSpec] = {}
+    for key, item in raw["indices"].items():
+        conid = item["ibkr"].get("conid")
+        indices[key] = IndexSpec(
+            key=key,
+            name=item["name"],
+            country=item["country"],
+            currency=item["currency"],
+            strike_step=float(item["strike_step"]),
+            ibkr_symbol=item["ibkr"]["symbol"],
+            ibkr_conid=str(conid) if conid is not None else None,
+        )
+    return params, indices

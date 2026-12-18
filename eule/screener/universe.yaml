@@ -1,0 +1,76 @@
+# Screener-Universum — Index-Puts (Short-Put-Kandidaten).
+#
+# band:   Abstand des Strikes unter dem Indexstand in Prozent
+# window: Restlaufzeit in Kalendertagen
+# strike_step: Raster der "runden" Strikes je Index (nur diese werden abgerufen)
+# ibkr.conid: Kontrakt-ID des Index bei IBKR (gemessen 2026-12-18)
+
+band:
+  min_distance_pct: 10
+  max_distance_pct: 25
+
+window:
+  min_dte: 14
+  max_dte: 56
+
+indices:
+  dax:
+    name: DAX
+    country: DE
+    currency: EUR
+    strike_step: 500
+    ibkr: {symbol: DAX, conid: 825711}
+  estx50:
+    name: EURO STOXX 50
+    country: EU
+    currency: EUR
+    strike_step: 100
+    ibkr: {symbol: ESTX50, conid: 4356500}
+  aex:
+    name: AEX
+    country: NL
+    currency: EUR
+    strike_step: 20
+    ibkr: {symbol: EOE, conid: 1039246}
+  cac40:
+    name: CAC 40
+    country: FR
+    currency: EUR
+    strike_step: 200
+    ibkr: {symbol: CAC40, conid: 946200}
+  ftsemib:
+    name: FTSE MIB
+    country: IT
+    currency: EUR
+    strike_step: 1000
+    ibkr: {symbol: FTMIB, conid: 27664347}
+  ibex:
+    name: IBEX 35 (Mini)
+    country: ES
+    currency: EUR
+    strike_step: 100
+    ibkr: {symbol: IBEX, conid: 13796838}
+  ftse100:
+    name: FTSE 100
+    country: GB
+    currency: GBP
+    strike_step: 100
+    ibkr: {symbol: Z, conid: 1027221}
+  smi:
+    name: SMI
+    country: CH
+    currency: CHF
+    strike_step: 100
+    ibkr: {symbol: SMI, conid: 1328305}
+  omxs30:
+    name: OMXS30
+    country: SE
+    currency: SEK
+    strike_step: 100
+    ibkr: {symbol: OMXS30, conid: 1328293}
+  spx:
+    name: S&P 500
+    country: US
+    currency: USD
+    strike_step: 100
+    ibkr: {symbol: SPX}

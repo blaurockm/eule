@@ -276,6 +276,20 @@ def job_db_backup(
     run_backup()
 
 
+def job_screener_fetch(
+    alert_callback: Callable[..., None],
+    email_callback: Callable[..., None],
+    job_config: JobConfig,
+) -> None:
+    """Taeglicher Screener-Lauf (Index-Put-Ketten). Still bei Erfolg; Fehler meldet der Scheduler."""
+    from eule.screener.ibkr import run_fetch
+
+    _, path, results = run_fetch()
+    failed = [f"{r.key}: {'; '.join(r.errors)}" for r in results if r.errors]
+    if path is None or failed:
+        raise RuntimeError("Screener-Lauf unvollstaendig — " + ("; ".join(failed) or "keine Daten"))
+
+
 # Registry: function-Name aus schedule.yaml → Callable
 INTERNAL_JOBS: dict[str, Callable] = {
     "precheck": job_precheck,
@@ -283,4 +297,5 @@ INTERNAL_JOBS: dict[str, Callable] = {
     "weekly_report": job_weekly_report,
     "ep_brief": job_ep_brief,
     "db_backup": job_db_backup,
+    "screener_fetch": job_screener_fetch,
 }

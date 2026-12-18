@@ -50,6 +50,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 | `EULE_TRADINGGBR_DIR` | tradingGbr-Buchhaltungsdaten | `~/Dokumente/obsidian/tradingGbr` (default) |
 | `EULE_IBKR_FLEX_TOKEN` | IBKR Flex Web Service Token (1 Jahr gueltig) | aus IBKR Account Management |
 | `EULE_IBKR_FLEX_QUERY_ID` | Flex-Query-ID fuer Statement of Funds | aus IBKR Flex Queries |
+| `EULE_SCREENER_DIR` | Ablage der Screener-Laeufe | `~/.eule/screener` (default) |
 
 ## Regeln
 
@@ -78,6 +79,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 - `eule bot` — Wachtel Telegram Bot
 - `eule ep` — EP Scanner, Trades, Morning Brief + Email
 - `eule accounting` — GbR-Buchhaltung fuer Joint-Account real2-ibkr (fetch, refresh, balances, journal, ledger, tax)
+- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR abrufen und ablegen (fetch, show)
 
 ### Eule Accounting (GbR-Buchhaltung)
 
@@ -132,6 +134,25 @@ Beispiel-Templates: `eule/accounting/examples/*.yaml`.
 **Vercel-App** (`web/`): vanilla HTML+JS, kein Build. Vercel-Project auf das Repo zeigen, Root Directory = `web/`.
 
 **Steuerlicher Hinweis**: 60:40 als symmetrischer Verteilungsschluessel der Trading-GbR ist sauber modellierbar als Mitunternehmerschaft (alles §20 Anlage KAP). Muss aber im Gesellschaftsvertrag dokumentiert sein, sonst kann das Finanzamt den Schluessel auf 50:50 zurueckrechnen. Vor Live-Gang mit Steuerberater abstimmen. Details in `eule/accounting/README.md`.
+
+### Eule Screener (Index-Put-Praemien)
+
+Modul `eule.screener`: sucht Short-Put-Kandidaten auf Index-Optionen. Stand: nur
+Praemienseite, nur IBKR. Keine Griechen, kein Score — Vergleich rein ueber Preise.
+
+- `universe.yaml` — Indizes (IBKR-conid, Waehrung, Strike-Raster), Band (10-25 % unter
+  Kurs) und Laufzeitfenster (14-56 Tage)
+- `eule screener fetch [--index KEY]` — holt je Index die Puts auf dem runden
+  Strike-Raster und legt den Lauf als `puts-YYYYMMDD-HHMMSS.csv.gz` ab (eine Zeile je Kontrakt)
+- `eule screener show [--index KEY] [--date YYYY-MM-DD]` — zeigt den letzten Lauf
+- Scheduler-Job `screener_fetch` (in `schedule.yaml` eintragen, vorgesehen Mo-Fr 15:45)
+
+Besonderheiten des IBKR-Abrufs (siehe `ibkr.py`):
+- Vor Kontraktabfragen ist die Symbolsuche als Aufwaermabfrage noetig.
+- Fuer FTSE MIB, IBEX und FTSE 100 liefert IBKR keinen laufenden Indexstand; dann wird
+  der naechste Future genommen und in `spot_source` ausgewiesen.
+- FTSE 100 ist skaliert gelistet (Strike 84.0, Multiplikator 1000 → 10 GBP je Punkt).
+- Taegliche Verfaelle werden je Handelsklasse auf den spaetesten Verfall der Woche reduziert.
 
 ### Offen (Phase 2: Trade Journal)
 
