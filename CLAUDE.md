@@ -79,7 +79,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 - `eule bot` — Wachtel Telegram Bot
 - `eule ep` — EP Scanner, Trades, Morning Brief + Email
 - `eule accounting` — GbR-Buchhaltung fuer Joint-Account real2-ibkr (fetch, refresh, balances, journal, ledger, tax)
-- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG abrufen und ablegen (fetch, show)
+- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG sowie Risikodaten je Land abrufen und ablegen (fetch, show, risk-fetch, risk-show)
 
 ### Eule Accounting (GbR-Buchhaltung)
 
@@ -162,6 +162,18 @@ Besonderheiten des IG-Abrufs (siehe `ig.py`):
   trading_ig-Bibliothek nutzt Version 1, die IG zum 01.01.2027 abschaltet.
 - Gedrosselt auf eine Abfrage je 2 s (IG-Ratenlimit); ein Lauf dauert rund 4 Minuten.
 - IG hat fast nur Monatsoptionen: meist liegt genau ein Verfall im Laufzeitfenster.
+
+Risikodaten (siehe `risk.py`) — messbare Fremddaten je Land, ohne Bewertung:
+- `eule screener risk-fetch [--index KEY]` — holt je Index Polymarket-Ereignisse (Wahrscheinlichkeit,
+  Enddatum, Volumen) und die GDELT-Tonalitaet der Landesmedien, Ablage `risk-YYYYMMDD-HHMMSS.json.gz`
+- `eule screener risk-show [--index KEY] [--top N]` — zeigt den letzten Lauf
+- Scheduler-Job `screener_risk`
+- Polymarket-Filter ueber Schlagwoerter (include/exclude) und Mindestvolumen, konfiguriert im
+  Abschnitt `risk` der `universe.yaml`; Suchbegriffe und GDELT-Land je Index unter `indices.*.risk`
+- GDELT lehnt Abfragen oft per Ratenlimit ab (eine je 5 s, auch danach unzuverlaessig); Luecken
+  einzelner Laender stehen in der Ablage und loesen keinen Scheduler-Fehler aus. Ein Lauf dauert
+  deshalb rund 8 Minuten.
+- Die Einschaetzung (LLM) passiert ausserhalb von Eule und liest diese Daten nur.
 
 ### Offen (Phase 2: Trade Journal)
 

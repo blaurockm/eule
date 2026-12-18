@@ -6,10 +6,10 @@ from zoneinfo import ZoneInfo
 
 from loguru import logger
 
-from eule.screener import ibkr, ig
+from eule.screener import ibkr, ig, risk
 from eule.screener.chain import IndexResult
-from eule.screener.store import write_run
-from eule.screener.universe import load_universe
+from eule.screener.store import write_risk, write_run
+from eule.screener.universe import load_risk_params, load_universe
 
 
 def _adapter(broker_type: str, adapter_cls):
@@ -37,6 +37,22 @@ def ig_service():
     return _adapter("ig", IgAdapter).get_service()
 
 
+def _select_specs(index_keys: list[str] | None) -> tuple:
+    params, indices = load_universe()
+    unknown = [k for k in index_keys or [] if k not in indices]
+    if unknown:
+        raise ValueError(f"Unbekannter Index: {', '.join(unknown)}. Verfuegbar: {', '.join(indices)}")
+    return params, ([indices[k] for k in index_keys] if index_keys else list(indices.values()))
+
+
+def run_risk_fetch(index_keys: list[str] | None = None) -> tuple[Path, dict]:
+    """Holt die Risikodaten (Polymarket, GDELT) und legt sie als einen Lauf ab."""
+    _, specs = _select_specs(index_keys)
+    data = risk.fetch_risk(specs, load_risk_params())
+    path = write_risk(data, datetime.fromisoformat(data["run_ts"]))
+    return path, data
+
+
 def run_fetch(
     index_keys: list[str] | None = None, with_ig: bool = True
 ) -> tuple[datetime, Path | None, list[IndexResult]]:
@@ -47,11 +63,7 @@ def run_fetch(
     Returns:
         (Laufzeitpunkt, Ablagedatei oder None wenn keine Daten, Ergebnis je Index und Broker)
     """
-    params, indices = load_universe()
-    unknown = [k for k in index_keys or [] if k not in indices]
-    if unknown:
-        raise ValueError(f"Unbekannter Index: {', '.join(unknown)}. Verfuegbar: {', '.join(indices)}")
-    specs = [indices[k] for k in index_keys] if index_keys else list(indices.values())
+    params, specs = _select_specs(index_keys)
 
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     run_ts = now.isoformat(timespec="seconds")

@@ -17,6 +17,25 @@ window:
   min_dte: 14
   max_dte: 56
 
+# Risikodaten (eule screener risk-fetch): messbare Fremddaten je Land.
+# polymarket: Ein Ereignis zaehlt zu einem Index, wenn einer seiner Suchbegriffe
+#   (indices.*.risk.polymarket) als Wort im Titel oder als Schlagwort vorkommt, es
+#   mindestens ein include_tag und kein exclude_tag traegt.
+#   Ereignisse unter min_event_volume (USD Handelsvolumen) haben keinen belastbaren Preis.
+# gdelt: Tonalitaet der Berichterstattung aus Medien des Landes
+#   (indices.*.risk.gdelt = sourcecountry) als Tagesreihe.
+risk:
+  polymarket:
+    include_tags: [Politics, Elections, Global Elections, World Elections, Geopolitics, Economy,
+                   Economic Policy, Macro Indicators, Global Rates, Finance, Banking, GDP, Fed,
+                   Fed Rates, Foreign Policy]
+    exclude_tags: [Sports, Culture, Music, Awards, Games, Weather, Eurovision]
+    max_markets_per_event: 15
+    min_event_volume: 500
+  gdelt:
+    tone_query: "(government OR election OR economy)"
+    timespan: 1m
+
 indices:
   dax:
     name: DAX
@@ -24,6 +43,7 @@ indices:
     currency: EUR
     strike_step: 500
     ibkr: {symbol: DAX, conid: 825711}
+    risk: {polymarket: [Germany, German], gdelt: germany}
     ig: {name: Germany 40}
   estx50:
     name: EURO STOXX 50
@@ -31,6 +51,7 @@ indices:
     currency: EUR
     strike_step: 100
     ibkr: {symbol: ESTX50, conid: 4356500}
+    risk: {polymarket: [European Union, Eurozone, ECB]}
     ig: {name: EU Stocks 50}
   aex:
     name: AEX
@@ -38,12 +59,14 @@ indices:
     currency: EUR
     strike_step: 20
     ibkr: {symbol: EOE, conid: 1039246}
+    risk: {polymarket: [Netherlands, Dutch], gdelt: netherlands}
   cac40:
     name: CAC 40
     country: FR
     currency: EUR
     strike_step: 200
     ibkr: {symbol: CAC40, conid: 946200}
+    risk: {polymarket: [France, French], gdelt: france}
     ig: {name: France 40}
   ftsemib:
     name: FTSE MIB
@@ -51,18 +74,21 @@ indices:
     currency: EUR
     strike_step: 1000
     ibkr: {symbol: FTMIB, conid: 27664347}
+    risk: {polymarket: [Italy, Italian], gdelt: italy}
   ibex:
     name: IBEX 35 (Mini)
     country: ES
     currency: EUR
     strike_step: 100
     ibkr: {symbol: IBEX, conid: 13796838}
+    risk: {polymarket: [Spain, Spanish], gdelt: spain}
   ftse100:
     name: FTSE 100
     country: GB
     currency: GBP
     strike_step: 100
     ibkr: {symbol: Z, conid: 1027221}
+    risk: {polymarket: [UK, United Kingdom, Britain], gdelt: unitedkingdom}
     ig: {name: FTSE}
   smi:
     name: SMI
@@ -70,16 +96,19 @@ indices:
     currency: CHF
     strike_step: 100
     ibkr: {symbol: SMI, conid: 1328305}
+    risk: {polymarket: [Switzerland, Swiss], gdelt: switzerland}
   omxs30:
     name: OMXS30
     country: SE
     currency: SEK
     strike_step: 100
     ibkr: {symbol: OMXS30, conid: 1328293}
+    risk: {polymarket: [Sweden, Swedish], gdelt: sweden}
   spx:
     name: S&P 500
     country: US
     currency: USD
     strike_step: 100
     ibkr: {symbol: SPX}
+    risk: {polymarket: [Fed decision, US recession, government shutdown, debt ceiling], gdelt: unitedstates}
     ig: {name: US 500}

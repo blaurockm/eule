@@ -20,6 +20,8 @@ class IndexSpec:
     ibkr_symbol: str
     ibkr_conid: str | None = None
     ig_name: str | None = None
+    risk_terms: tuple[str, ...] = ()
+    gdelt_country: str | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,31 @@ class ScreenParams:
     max_distance_pct: float
     min_dte: int
     max_dte: int
+
+
+@dataclass(frozen=True)
+class RiskParams:
+    """Filter und Abfragen fuer die Risikodaten (Polymarket, GDELT)."""
+
+    include_tags: frozenset[str]
+    exclude_tags: frozenset[str]
+    max_markets_per_event: int
+    min_event_volume: float
+    gdelt_tone_query: str
+    gdelt_timespan: str
+
+
+def load_risk_params(path: Path | None = None) -> RiskParams:
+    """Liest den Abschnitt `risk` der Universe-Datei."""
+    raw = yaml.safe_load((path or UNIVERSE_FILE).read_text())["risk"]
+    return RiskParams(
+        include_tags=frozenset(raw["polymarket"]["include_tags"]),
+        exclude_tags=frozenset(raw["polymarket"]["exclude_tags"]),
+        max_markets_per_event=int(raw["polymarket"]["max_markets_per_event"]),
+        min_event_volume=float(raw["polymarket"]["min_event_volume"]),
+        gdelt_tone_query=raw["gdelt"]["tone_query"],
+        gdelt_timespan=raw["gdelt"]["timespan"],
+    )
 
 
 def load_universe(path: Path | None = None) -> tuple[ScreenParams, dict[str, IndexSpec]]:
@@ -53,5 +80,7 @@ def load_universe(path: Path | None = None) -> tuple[ScreenParams, dict[str, Ind
             ibkr_symbol=item["ibkr"]["symbol"],
             ibkr_conid=str(conid) if conid is not None else None,
             ig_name=(item.get("ig") or {}).get("name"),
+            risk_terms=tuple((item.get("risk") or {}).get("polymarket") or ()),
+            gdelt_country=(item.get("risk") or {}).get("gdelt"),
         )
     return params, indices

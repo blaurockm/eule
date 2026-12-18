@@ -290,6 +290,21 @@ def job_screener_fetch(
         raise RuntimeError("Screener-Lauf unvollstaendig — " + ("; ".join(failed) or "keine Daten"))
 
 
+def job_screener_risk(
+    alert_callback: Callable[..., None],
+    email_callback: Callable[..., None],
+    job_config: JobConfig,
+) -> None:
+    """Taeglicher Abruf der Risikodaten (Polymarket, GDELT). Still bei Erfolg; Fehler meldet der Scheduler."""
+    from eule.screener.risk import blocking_errors
+    from eule.screener.run import run_risk_fetch
+
+    _, data = run_risk_fetch()
+    errors = blocking_errors(data)
+    if errors:
+        raise RuntimeError("Risikodaten unvollstaendig — " + "; ".join(errors))
+
+
 # Registry: function-Name aus schedule.yaml → Callable
 INTERNAL_JOBS: dict[str, Callable] = {
     "precheck": job_precheck,
@@ -298,4 +313,5 @@ INTERNAL_JOBS: dict[str, Callable] = {
     "ep_brief": job_ep_brief,
     "db_backup": job_db_backup,
     "screener_fetch": job_screener_fetch,
+    "screener_risk": job_screener_risk,
 }

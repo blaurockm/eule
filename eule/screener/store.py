@@ -1,7 +1,8 @@
-"""Ablage der Screener-Laeufe: eine komprimierte CSV-Datei pro Lauf."""
+"""Ablage der Screener-Laeufe: je Lauf eine komprimierte CSV (Praemien) bzw. JSON-Datei (Risikodaten)."""
 
 import csv
 import gzip
+import json
 import os
 from datetime import datetime
 from pathlib import Path
@@ -61,3 +62,32 @@ def read_run(path: Path) -> list[dict]:
         if "dte" in row:
             row["dte"] = int(row["dte"])
     return rows
+
+
+_RISK_PREFIX = "risk-"
+_RISK_SUFFIX = ".json.gz"
+
+
+def write_risk(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
+    """Schreibt die Risikodaten eines Laufs als risk-YYYYMMDD-HHMMSS.json.gz."""
+    target_dir = base_dir or screener_dir()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / f"{_RISK_PREFIX}{run_ts:%Y%m%d-%H%M%S}{_RISK_SUFFIX}"
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False)
+    return path
+
+
+def find_risk(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
+    """Letzte Risikodatei, optional die letzte eines Tages (YYYY-MM-DD)."""
+    target_dir = base_dir or screener_dir()
+    if not target_dir.is_dir():
+        return None
+    marker = _RISK_PREFIX + (run_date.replace("-", "") if run_date else "")
+    runs = sorted(p for p in target_dir.glob(f"{_RISK_PREFIX}*{_RISK_SUFFIX}") if p.name.startswith(marker))
+    return runs[-1] if runs else None
+
+
+def read_risk(path: Path) -> dict:
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
