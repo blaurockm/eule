@@ -45,6 +45,10 @@ class IgAdapter(BrokerAdapter):
             self._service.create_session()
         return self._service
 
+    def get_service(self) -> IGService:
+        """Gibt den angemeldeten IG-Service zurueck (fuer Marktdaten)."""
+        return self._get_service()
+
     def _fetch_positions_raw(self) -> list[Position]:
         ig = self._get_service()
         positions_df = ig.fetch_open_positions()

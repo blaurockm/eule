@@ -10,10 +10,7 @@ Ablauf je Index (Client Portal API via ibind):
 """
 
 import time
-from dataclasses import dataclass, field
 from datetime import date, datetime
-from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -21,42 +18,20 @@ from eule.fx import get_fx_rate
 from eule.quotes import _init_ibkr_session, _parse_ibkr_float, _parse_ibkr_price, interpret_md_code
 from eule.screener.chain import (
     Contract,
+    IndexResult,
     PutQuote,
     effective_multiplier,
     expiry_months,
     grid_strikes,
     select_contracts,
 )
-from eule.screener.store import write_run
-from eule.screener.universe import IndexSpec, ScreenParams, load_universe
+from eule.screener.universe import IndexSpec, ScreenParams
 
 SNAPSHOT_BATCH = 40
 SNAPSHOT_RETRIES = 24
 SNAPSHOT_PAUSE_SECS = 0.5
 # Anteil der Kontrakte, die Bid oder Ask haben muessen, bevor nicht weiter gepollt wird
 SNAPSHOT_MIN_QUOTED = 0.7
-
-
-@dataclass
-class IndexResult:
-    """Ergebnis des Abrufs fuer einen Index."""
-
-    key: str
-    spot: float | None = None
-    spot_source: str = ""
-    quotes: list[PutQuote] = field(default_factory=list)
-    errors: list[str] = field(default_factory=list)
-
-    def summary(self) -> dict:
-        quoted = sum(1 for q in self.quotes if q.bid is not None and q.ask is not None)
-        return {
-            "index": self.key,
-            "spot": self.spot,
-            "spot_source": self.spot_source,
-            "contracts": len(self.quotes),
-            "with_bid_ask": quoted,
-            "errors": self.errors,
-        }
 
 
 def _find_underlying(client, spec: IndexSpec) -> tuple[str, str] | None:
@@ -212,35 +187,3 @@ def fetch_universe(
         logger.debug(f"unsubscribeall fehlgeschlagen: {e}")
     return results
 
-
-def ibkr_client():
-    """Client des ersten aktiven IBKR-Brokers aus der Eule-Config."""
-    from eule.bestand.aggregator import create_adapter
-    from eule.brokers.ibkr import IbkrAdapter
-    from eule.config import load_config
-
-    for broker_cfg in load_config().brokers.values():
-        if broker_cfg.enabled and broker_cfg.broker_type == "ibkr":
-            adapter = create_adapter(broker_cfg)
-            if isinstance(adapter, IbkrAdapter):
-                return adapter.get_client()
-    raise RuntimeError("Kein aktiver IBKR-Broker konfiguriert")
-
-
-def run_fetch(index_keys: list[str] | None = None) -> tuple[datetime, Path | None, list[IndexResult]]:
-    """Kompletter Lauf: Universum laden, bei IBKR abrufen, ablegen.
-
-    Returns:
-        (Laufzeitpunkt, Ablagedatei oder None wenn keine Daten, Ergebnis je Index)
-    """
-    params, indices = load_universe()
-    unknown = [k for k in index_keys or [] if k not in indices]
-    if unknown:
-        raise ValueError(f"Unbekannter Index: {', '.join(unknown)}. Verfuegbar: {', '.join(indices)}")
-    specs = [indices[k] for k in index_keys] if index_keys else list(indices.values())
-
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
-    results = fetch_universe(ibkr_client(), params, specs, now.date(), now.isoformat(timespec="seconds"))
-    rows = [q.to_dict() for r in results for q in r.quotes]
-    path = write_run(rows, now) if rows else None
-    return now, path, results

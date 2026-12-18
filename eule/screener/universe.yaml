@@ -4,6 +4,10 @@
 # window: Restlaufzeit in Kalendertagen
 # strike_step: Raster der "runden" Strikes je Index (nur diese werden abgerufen)
 # ibkr.conid: Kontrakt-ID des Index bei IBKR (gemessen 2026-12-18)
+# ig.name: Marktname bei IG. Fehlt er, wird IG fuer den Index nicht abgerufen:
+#          - FTSE MIB, IBEX, SMI: keine Monatsoptionen bei IG gefunden
+#          - AEX, OMXS30: Optionen existieren ("Netherlands 25", "Sweden 30"), die
+#            Suche Version 2 liefert sie aber nicht (Stand 2026-12-18)
 
 band:
   min_distance_pct: 10
@@ -20,12 +24,14 @@ indices:
     currency: EUR
     strike_step: 500
     ibkr: {symbol: DAX, conid: 825711}
+    ig: {name: Germany 40}
   estx50:
     name: EURO STOXX 50
     country: EU
     currency: EUR
     strike_step: 100
     ibkr: {symbol: ESTX50, conid: 4356500}
+    ig: {name: EU Stocks 50}
   aex:
     name: AEX
     country: NL
@@ -38,6 +44,7 @@ indices:
     currency: EUR
     strike_step: 200
     ibkr: {symbol: CAC40, conid: 946200}
+    ig: {name: France 40}
   ftsemib:
     name: FTSE MIB
     country: IT
@@ -56,6 +63,7 @@ indices:
     currency: GBP
     strike_step: 100
     ibkr: {symbol: Z, conid: 1027221}
+    ig: {name: FTSE}
   smi:
     name: SMI
     country: CH
@@ -74,3 +82,4 @@ indices:
     currency: USD
     strike_step: 100
     ibkr: {symbol: SPX}
+    ig: {name: US 500}

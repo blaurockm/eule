@@ -19,6 +19,7 @@ class IndexSpec:
     strike_step: float
     ibkr_symbol: str
     ibkr_conid: str | None = None
+    ig_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,5 +52,6 @@ def load_universe(path: Path | None = None) -> tuple[ScreenParams, dict[str, Ind
             strike_step=float(item["strike_step"]),
             ibkr_symbol=item["ibkr"]["symbol"],
             ibkr_conid=str(conid) if conid is not None else None,
+            ig_name=(item.get("ig") or {}).get("name"),
         )
     return params, indices

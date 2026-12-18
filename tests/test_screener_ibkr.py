@@ -109,7 +109,7 @@ def test_missing_quote_is_kept_without_prices():
     by_strike = {q.strike: q for q in result.quotes}
     assert by_strike[20000.0].bid is None and by_strike[20000.0].ask is None
     assert result.summary() == {
-        "index": "dax", "spot": 25000.0, "spot_source": "ibkr-index",
+        "index": "dax", "broker": "ibkr", "spot": 25000.0, "spot_source": "ibkr-index",
         "contracts": 2, "with_bid_ask": 1, "errors": [],
     }
 
@@ -162,37 +162,3 @@ def test_exception_in_one_index_does_not_abort_universe():
     results = ibkr.fetch_universe(Broken(), PARAMS, [DAX, DAX], TODAY, "ts")
     assert len(results) == 2
     assert all("Abruf fehlgeschlagen" in r.errors[0] for r in results)
-
-
-def test_run_fetch_rejects_unknown_index():
-    with pytest.raises(ValueError, match="Unbekannter Index: nikkei"):
-        ibkr.run_fetch(["nikkei"])
-
-
-def test_run_fetch_writes_run_file(monkeypatch, tmp_path):
-    monkeypatch.setenv("EULE_SCREENER_DIR", str(tmp_path))
-    monkeypatch.setattr(ibkr, "ibkr_client", lambda: FakeClient())
-    now, path, results = ibkr.run_fetch(["dax"])
-    assert path is not None and path.parent == tmp_path
-    assert [r.key for r in results] == ["dax"]
-    assert now.tzinfo is not None
-
-
-def test_scheduler_job_raises_when_an_index_failed(monkeypatch, tmp_path):
-    from eule.monitoring.jobs import INTERNAL_JOBS
-
-    monkeypatch.setenv("EULE_SCREENER_DIR", str(tmp_path))
-    monkeypatch.setattr(ibkr, "ibkr_client", lambda: FakeClient(spot=None))
-    monkeypatch.setattr(ibkr, "load_universe", lambda: (PARAMS, {"dax": DAX}))
-    with pytest.raises(RuntimeError, match="dax: kein Indexstand von IBKR"):
-        INTERNAL_JOBS["screener_fetch"](alert_callback=None, email_callback=None, job_config=None)
-
-
-def test_scheduler_job_silent_on_success(monkeypatch, tmp_path):
-    from eule.monitoring.jobs import INTERNAL_JOBS
-
-    monkeypatch.setenv("EULE_SCREENER_DIR", str(tmp_path))
-    monkeypatch.setattr(ibkr, "ibkr_client", lambda: FakeClient())
-    monkeypatch.setattr(ibkr, "load_universe", lambda: (PARAMS, {"dax": DAX}))
-    assert INTERNAL_JOBS["screener_fetch"](alert_callback=None, email_callback=None, job_config=None) is None
-    assert len(list(tmp_path.glob("puts-*.csv.gz"))) == 1

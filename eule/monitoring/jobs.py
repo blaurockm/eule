@@ -282,10 +282,10 @@ def job_screener_fetch(
     job_config: JobConfig,
 ) -> None:
     """Taeglicher Screener-Lauf (Index-Put-Ketten). Still bei Erfolg; Fehler meldet der Scheduler."""
-    from eule.screener.ibkr import run_fetch
+    from eule.screener.run import run_fetch
 
     _, path, results = run_fetch()
-    failed = [f"{r.key}: {'; '.join(r.errors)}" for r in results if r.errors]
+    failed = [f"{r.key} ({r.broker}): {'; '.join(r.errors)}" for r in results if r.errors]
     if path is None or failed:
         raise RuntimeError("Screener-Lauf unvollstaendig — " + ("; ".join(failed) or "keine Daten"))
 

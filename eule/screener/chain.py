@@ -3,7 +3,7 @@
 Kein Netzwerkzugriff — alle Funktionen sind deterministisch und testbar.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 
 _MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
@@ -86,6 +86,30 @@ class PutQuote:
             value = getattr(self, name)
             data[name] = None if value is None else round(value, 4)
         return data
+
+
+@dataclass
+class IndexResult:
+    """Ergebnis des Abrufs fuer einen Index bei einem Broker."""
+
+    key: str
+    broker: str = "ibkr"
+    spot: float | None = None
+    spot_source: str = ""
+    quotes: list[PutQuote] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+    def summary(self) -> dict:
+        quoted = sum(1 for q in self.quotes if q.bid is not None and q.ask is not None)
+        return {
+            "index": self.key,
+            "broker": self.broker,
+            "spot": self.spot,
+            "spot_source": self.spot_source,
+            "contracts": len(self.quotes),
+            "with_bid_ask": quoted,
+            "errors": self.errors,
+        }
 
 
 def expiry_months(today: date, min_dte: int, max_dte: int) -> list[str]:

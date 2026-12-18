@@ -79,7 +79,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 - `eule bot` — Wachtel Telegram Bot
 - `eule ep` — EP Scanner, Trades, Morning Brief + Email
 - `eule accounting` — GbR-Buchhaltung fuer Joint-Account real2-ibkr (fetch, refresh, balances, journal, ledger, tax)
-- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR abrufen und ablegen (fetch, show)
+- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG abrufen und ablegen (fetch, show)
 
 ### Eule Accounting (GbR-Buchhaltung)
 
@@ -138,14 +138,16 @@ Beispiel-Templates: `eule/accounting/examples/*.yaml`.
 ### Eule Screener (Index-Put-Praemien)
 
 Modul `eule.screener`: sucht Short-Put-Kandidaten auf Index-Optionen. Stand: nur
-Praemienseite, nur IBKR. Keine Griechen, kein Score — Vergleich rein ueber Preise.
+Praemienseite, IBKR als Hauptquelle und IG als zweite Quelle. Keine Griechen, kein
+Score — Vergleich rein ueber Preise.
 
-- `universe.yaml` — Indizes (IBKR-conid, Waehrung, Strike-Raster), Band (10-25 % unter
-  Kurs) und Laufzeitfenster (14-56 Tage)
-- `eule screener fetch [--index KEY]` — holt je Index die Puts auf dem runden
-  Strike-Raster und legt den Lauf als `puts-YYYYMMDD-HHMMSS.csv.gz` ab (eine Zeile je Kontrakt)
-- `eule screener show [--index KEY] [--date YYYY-MM-DD]` — zeigt den letzten Lauf
-- Scheduler-Job `screener_fetch` (in `schedule.yaml` eintragen, vorgesehen Mo-Fr 15:45)
+- `universe.yaml` — Indizes (IBKR-conid, IG-Marktname, Waehrung, Strike-Raster), Band
+  (10-25 % unter Kurs) und Laufzeitfenster (14-56 Tage)
+- `eule screener fetch [--index KEY] [--no-ig]` — holt je Index die Puts auf dem runden
+  Strike-Raster und legt den Lauf als `puts-YYYYMMDD-HHMMSS.csv.gz` ab (eine Zeile je
+  Kontrakt und Broker, Spalte `broker`)
+- `eule screener show [--index KEY] [--broker ibkr|ig] [--date YYYY-MM-DD]` — zeigt den letzten Lauf
+- Scheduler-Job `screener_fetch` (Mo-Fr 15:45 in `~/.eule/schedule.yaml`)
 
 Besonderheiten des IBKR-Abrufs (siehe `ibkr.py`):
 - Vor Kontraktabfragen ist die Symbolsuche als Aufwaermabfrage noetig.
@@ -153,6 +155,13 @@ Besonderheiten des IBKR-Abrufs (siehe `ibkr.py`):
   der naechste Future genommen und in `spot_source` ausgewiesen.
 - FTSE 100 ist skaliert gelistet (Strike 84.0, Multiplikator 1000 → 10 GBP je Punkt).
 - Taegliche Verfaelle werden je Handelsklasse auf den spaetesten Verfall der Woche reduziert.
+
+Besonderheiten des IG-Abrufs (siehe `ig.py`):
+- Laeuft nach IBKR und nutzt dessen Indexstand und Strikes als Bezug.
+- Marktsuche Version 2 per Direktaufruf (eine Abfrage je Strike); `search_markets` der
+  trading_ig-Bibliothek nutzt Version 1, die IG zum 01.01.2027 abschaltet.
+- Gedrosselt auf eine Abfrage je 2 s (IG-Ratenlimit); ein Lauf dauert rund 4 Minuten.
+- IG hat fast nur Monatsoptionen: meist liegt genau ein Verfall im Laufzeitfenster.
 
 ### Offen (Phase 2: Trade Journal)
 
