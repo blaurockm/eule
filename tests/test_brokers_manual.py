@@ -1,6 +1,6 @@
 """Tests fuer eule/brokers/manual.py."""
 
-from datetime import date
+from datetime import date, timedelta
 from textwrap import dedent
 
 import pytest
@@ -51,7 +51,8 @@ class TestManualAdapter:
         assert p.current_price is None  # Wird spaeter via quotes gesetzt
 
     def test_bond_position(self, tmp_path):
-        config = _make_manual_config(tmp_path, dedent("""\
+        maturity = date.today() + timedelta(days=400)  # relativ, damit der Test nicht mit der Zeit verfaellt
+        config = _make_manual_config(tmp_path, dedent(f"""\
             positions:
               - ticker: PBB_BOND
                 name: "PBB 5% 08/2026"
@@ -64,7 +65,7 @@ class TestManualAdapter:
                 issuer: "Deutsche Pfandbriefbank"
                 coupon_rate: 0.05
                 coupon_frequency: annual
-                maturity_date: "2026-08-15"
+                maturity_date: "{maturity.isoformat()}"
                 face_value: 1000.0
                 credit_rating: "BBB-"
         """))
@@ -78,7 +79,7 @@ class TestManualAdapter:
         assert bp.coupon_rate == 0.05
         assert bp.face_value == 1000.0
         assert bp.annual_income == 50.0  # 1000 * 0.05
-        assert bp.maturity_date == date(2026, 8, 15)
+        assert bp.maturity_date == maturity
         assert bp.days_to_maturity > 0
 
     def test_gold_position(self, tmp_path):
