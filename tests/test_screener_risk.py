@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from eule.screener import risk
-from eule.screener.store import find_risk, read_risk, write_risk
+from eule.screener.store import find_risk, read_json, write_risk
 from eule.screener.universe import IndexSpec, RiskParams, load_risk_params, load_universe
 
 PARAMS = RiskParams(
@@ -165,7 +165,7 @@ def test_risk_store_roundtrip(tmp_path):
     assert find_risk(base_dir=tmp_path) == path
     assert find_risk("2026-12-18", tmp_path) == path
     assert find_risk("2026-12-17", tmp_path) is None
-    assert read_risk(path) == data
+    assert read_json(path) == data
 
 
 def test_shipped_risk_config_loads():
@@ -194,3 +194,27 @@ def test_scheduler_job_raises_with_source_errors(monkeypatch, tmp_path):
                         lambda specs, params: fetch(specs, params, client=FakeHttp(polymarket_status=503)))
     with pytest.raises(RuntimeError, match=r"ftsemib \(polymarket\): HTTP 503"):
         INTERNAL_JOBS["screener_risk"](alert_callback=None, email_callback=None, job_config=None)
+
+
+def test_risk_show_top_and_brief(tmp_path, monkeypatch):
+    import json
+    from datetime import datetime
+
+    from typer.testing import CliRunner
+
+    from eule.cli import app
+
+    monkeypatch.setenv("EULE_SCREENER_DIR", str(tmp_path))
+    write_risk(risk.fetch_risk([ITALY], PARAMS, client=FakeHttp()), datetime(2026, 12, 18, 7, 30), tmp_path)
+    runner = CliRunner()
+    full = json.loads(runner.invoke(app, ["screener", "risk-show", "--top", "0", "--format", "json"]).output)
+    assert len(full["indices"]["ftsemib"]["polymarket"]["events"]) == 3
+    assert "series" in full["indices"]["ftsemib"]["gdelt"]["tone"]
+
+    out = json.loads(runner.invoke(app, ["screener", "risk-show", "--top", "2", "--brief", "--format", "json"]).output)
+    entry = out["indices"]["ftsemib"]
+    assert entry["polymarket"]["n_events"] == 3 and len(entry["polymarket"]["events"]) == 2
+    assert "tags" not in entry["polymarket"]["events"][0]
+    assert entry["polymarket"]["events"][0]["markets"][0]["prices"] == [0.05, 0.95]
+    assert "series" not in entry["gdelt"]["tone"] and entry["gdelt"]["tone"]["mean_7d"] is not None
+    assert runner.invoke(app, ["screener", "risk-show", "--brief"]).exit_code == 0

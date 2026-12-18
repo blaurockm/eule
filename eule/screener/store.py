@@ -1,4 +1,4 @@
-"""Ablage der Screener-Laeufe: je Lauf eine komprimierte CSV (Praemien) bzw. JSON-Datei (Risikodaten)."""
+"""Ablage der Screener-Laeufe: je Lauf eine komprimierte CSV (Praemien) bzw. JSON-Datei (Risikodaten, Einschaetzungen)."""
 
 import csv
 import gzip
@@ -64,30 +64,49 @@ def read_run(path: Path) -> list[dict]:
     return rows
 
 
+_JSON_SUFFIX = ".json.gz"
 _RISK_PREFIX = "risk-"
-_RISK_SUFFIX = ".json.gz"
+_ASSESSMENT_PREFIX = "assessment-"
 
 
-def write_risk(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
-    """Schreibt die Risikodaten eines Laufs als risk-YYYYMMDD-HHMMSS.json.gz."""
+def _write_json(prefix: str, data: dict, run_ts: datetime, base_dir: Path | None) -> Path:
     target_dir = base_dir or screener_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
-    path = target_dir / f"{_RISK_PREFIX}{run_ts:%Y%m%d-%H%M%S}{_RISK_SUFFIX}"
+    path = target_dir / f"{prefix}{run_ts:%Y%m%d-%H%M%S}{_JSON_SUFFIX}"
     with gzip.open(path, "wt", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False)
     return path
 
 
-def find_risk(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
-    """Letzte Risikodatei, optional die letzte eines Tages (YYYY-MM-DD)."""
+def _find_json(prefix: str, run_date: str | None, base_dir: Path | None) -> Path | None:
     target_dir = base_dir or screener_dir()
     if not target_dir.is_dir():
         return None
-    marker = _RISK_PREFIX + (run_date.replace("-", "") if run_date else "")
-    runs = sorted(p for p in target_dir.glob(f"{_RISK_PREFIX}*{_RISK_SUFFIX}") if p.name.startswith(marker))
+    marker = prefix + (run_date.replace("-", "") if run_date else "")
+    runs = sorted(p for p in target_dir.glob(f"{prefix}*{_JSON_SUFFIX}") if p.name.startswith(marker))
     return runs[-1] if runs else None
 
 
-def read_risk(path: Path) -> dict:
+def read_json(path: Path) -> dict:
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def write_risk(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
+    """Schreibt die Risikodaten eines Laufs als risk-YYYYMMDD-HHMMSS.json.gz."""
+    return _write_json(_RISK_PREFIX, data, run_ts, base_dir)
+
+
+def find_risk(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
+    """Letzte Risikodatei, optional die letzte eines Tages (YYYY-MM-DD)."""
+    return _find_json(_RISK_PREFIX, run_date, base_dir)
+
+
+def write_assessment(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
+    """Schreibt eine Risikoeinschaetzung als assessment-YYYYMMDD-HHMMSS.json.gz."""
+    return _write_json(_ASSESSMENT_PREFIX, data, run_ts, base_dir)
+
+
+def find_assessment(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
+    """Letzte Einschaetzung, optional die letzte eines Tages (YYYY-MM-DD)."""
+    return _find_json(_ASSESSMENT_PREFIX, run_date, base_dir)

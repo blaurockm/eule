@@ -79,7 +79,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 - `eule bot` — Wachtel Telegram Bot
 - `eule ep` — EP Scanner, Trades, Morning Brief + Email
 - `eule accounting` — GbR-Buchhaltung fuer Joint-Account real2-ibkr (fetch, refresh, balances, journal, ledger, tax)
-- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG sowie Risikodaten je Land abrufen und ablegen (fetch, show, risk-fetch, risk-show)
+- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG sowie Risikodaten je Land abrufen und ablegen (fetch, show, risk-fetch, risk-show, assess-import, assess-show)
 
 ### Eule Accounting (GbR-Buchhaltung)
 
@@ -166,14 +166,22 @@ Besonderheiten des IG-Abrufs (siehe `ig.py`):
 Risikodaten (siehe `risk.py`) — messbare Fremddaten je Land, ohne Bewertung:
 - `eule screener risk-fetch [--index KEY]` — holt je Index Polymarket-Ereignisse (Wahrscheinlichkeit,
   Enddatum, Volumen) und die GDELT-Tonalitaet der Landesmedien, Ablage `risk-YYYYMMDD-HHMMSS.json.gz`
-- `eule screener risk-show [--index KEY] [--top N]` — zeigt den letzten Lauf
+- `eule screener risk-show [--index KEY] [--top N] [--brief]` — zeigt den letzten Lauf (`--brief` kuerzt die JSON-Ausgabe fuer den Skill)
 - Scheduler-Job `screener_risk`
 - Polymarket-Filter ueber Schlagwoerter (include/exclude) und Mindestvolumen, konfiguriert im
   Abschnitt `risk` der `universe.yaml`; Suchbegriffe und GDELT-Land je Index unter `indices.*.risk`
 - GDELT lehnt Abfragen oft per Ratenlimit ab (eine je 5 s, auch danach unzuverlaessig); Luecken
   einzelner Laender stehen in der Ablage und loesen keinen Scheduler-Fehler aus. Ein Lauf dauert
   deshalb rund 8 Minuten.
-- Die Einschaetzung (LLM) passiert ausserhalb von Eule und liest diese Daten nur.
+
+Risikoeinschaetzung (siehe `assessment.py`) — entsteht ausserhalb von Eule im Skill `/screener-risiko`
+(`~/.claude/commands/screener-risiko.md`, LLM + Websuche auf Basis der Risikodaten):
+- `eule screener assess-import [--file F]` — prueft den gelieferten JSON-Datensatz (Standardeingabe)
+  und legt ihn als `assessment-YYYYMMDD-HHMMSS.json.gz` ab; Unvollstaendiges wird abgelehnt
+- `eule screener assess-show [--index KEY] [--date YYYY-MM-DD]` — zeigt die letzte Einschaetzung
+- Je Index eine Stufe `ruhig | erhoeht | akut | unklar` (unklar = Quellenlage zu duenn), Begruendung,
+  Termine im Fenster, herangezogene Polymarket-Maerkte, Quellen-Links; dazu ein Feld `global`
+- Die Stufe gilt nur fuer landesspezifisches Risiko im Horizont; Eule bewertet nichts selbst
 
 ### Offen (Phase 2: Trade Journal)
 
