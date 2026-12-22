@@ -120,3 +120,45 @@ indices:
     currency: USD
     strike_step: 10
     ibkr: {symbol: XSP, conid: 137851301}
+
+# Marktstress (eule screener stress-show): eingepreiste Schwankung nach Laufzeit, ohne Bewertung.
+# Wird mit jedem vollen Screener-Lauf abgerufen; Luecken stehen in der Ablage.
+# ibkr.indices: Volatilitaetsindizes als laufender Wert (conids gemessen 2026-12-22)
+# ibkr.futures: die naechsten `count` VSTOXX-Futures als Laufzeiten fuer Europa am selben Tag
+# stoxx: Schlusskurse des Vortags direkt von STOXX, je Index eine Datei h_<symbol>.txt;
+#        feste Laufzeiten in Tagen, Verfalls-Indizes (V6I*) in Monaten
+stress:
+  ibkr:
+    indices:
+      - {series: VIX1D, conid: 627990891, market: us, days: 1}
+      - {series: VIX9D, conid: 322592334, market: us, days: 9}
+      - {series: VIX, conid: 13455763, market: us, days: 30}
+      - {series: VIX3M, conid: 47511905, market: us, days: 90}
+      - {series: VIX6M, conid: 322592386, market: us, days: 180}
+      - {series: VIX1Y, conid: 322592391, market: us, days: 365}
+      - {series: V2TX, conid: 35913933, market: eu, days: 30}
+    futures:
+      - {series: FVS, symbol: V2TX, conid: 35913933, market: eu, count: 3}
+  stoxx:
+    url: "https://www.stoxx.com/document/Indices/Current/HistoricalData/h_{symbol}.txt"
+    series:
+      - {series: V2TX, days: 30}
+      - {series: VSTX60, days: 60}
+      - {series: VSTX90, days: 90}
+      - {series: VSTX120, days: 120}
+      - {series: VSTX150, days: 150}
+      - {series: VSTX180, days: 180}
+      - {series: VSTX210, days: 210}
+      - {series: VSTX240, days: 240}
+      - {series: VSTX270, days: 270}
+      - {series: VSTX300, days: 300}
+      - {series: VSTX330, days: 330}
+      - {series: VSTX360, days: 360}
+      - {series: V6I1, months: 1}
+      - {series: V6I2, months: 2}
+      - {series: V6I3, months: 3}
+      - {series: V6I4, months: 6}
+      - {series: V6I5, months: 9}
+      - {series: V6I6, months: 12}
+      - {series: V6I7, months: 18}
+      - {series: V6I8, months: 24}

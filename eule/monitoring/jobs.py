@@ -281,10 +281,19 @@ def job_screener_fetch(
     email_callback: Callable[..., None],
     job_config: JobConfig,
 ) -> None:
-    """Taeglicher Screener-Lauf (Index-Put-Ketten). Still bei Erfolg; Fehler meldet der Scheduler."""
+    """Taeglicher Screener-Lauf (Index-Put-Ketten). Mit `notify: [email]` geht die Tagesmail raus
+    (auch bei unvollstaendigem Lauf, dann mit Luecken); Fehler meldet der Scheduler."""
     from eule.screener.run import run_fetch
 
-    _, path, results = run_fetch()
+    now, path, results = run_fetch()
+    if job_config is not None and "email" in job_config.notify:
+        try:
+            from eule.screener.mail import build_screener_email
+
+            subject, html = build_screener_email(now, path, results)
+            email_callback(subject, html, html=True)
+        except Exception as e:
+            log.warning(f"Screener-Mail fehlgeschlagen: {e}")
     failed = [f"{r.key} ({r.broker}): {'; '.join(r.errors)}" for r in results if r.errors]
     if path is None or failed:
         raise RuntimeError("Screener-Lauf unvollstaendig — " + ("; ".join(failed) or "keine Daten"))

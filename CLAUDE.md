@@ -79,7 +79,7 @@ DB-Zugang über Umgebungsvariablen (in `~/eule/.env` auf systematic):
 - `eule bot` — Wachtel Telegram Bot
 - `eule ep` — EP Scanner, Trades, Morning Brief + Email
 - `eule accounting` — GbR-Buchhaltung fuer Joint-Account real2-ibkr (fetch, refresh, balances, journal, ledger, tax)
-- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG sowie Risikodaten je Land abrufen und ablegen (fetch, show, risk-fetch, risk-show, assess-import, assess-show)
+- `eule screener` — Options-Screener: Index-Put-Praemien bei IBKR und IG sowie Risikodaten je Land abrufen und ablegen (fetch, show, stress-show, risk-fetch, risk-show, assess-import, assess-show)
 
 ### Eule Accounting (GbR-Buchhaltung)
 
@@ -150,6 +150,8 @@ Score — Vergleich rein ueber Preise.
   Kontrakt und Broker, Spalte `broker`)
 - `eule screener show [--index KEY] [--broker ibkr|ig] [--date YYYY-MM-DD]` — zeigt den letzten Lauf
 - Scheduler-Job `screener_fetch` (Mo-Fr 15:45 in `~/.eule/schedule.yaml`)
+- Mit `notify: [email]` am Job geht nach dem Lauf die Tagesmail raus (siehe `mail.py`): beste Praemie je
+  Index und Broker, Marktstress, Risikodaten des letzten Risikolaufs mit Stufe der letzten Einschaetzung, Luecken
 
 Besonderheiten des IBKR-Abrufs (siehe `ibkr.py`):
 - Vor Kontraktabfragen ist die Symbolsuche als Aufwaermabfrage noetig.
@@ -175,6 +177,16 @@ Risikodaten (siehe `risk.py`) — messbare Fremddaten je Land, ohne Bewertung:
 - GDELT lehnt Abfragen oft per Ratenlimit ab (eine je 5 s, auch danach unzuverlaessig); Luecken
   einzelner Laender stehen in der Ablage und loesen keinen Scheduler-Fehler aus. Ein Lauf dauert
   deshalb rund 8 Minuten.
+
+Marktstress (siehe `stress.py`) — eingepreiste Schwankung nach Laufzeit, ohne Bewertung:
+- Wird mit jedem vollen `eule screener fetch` (ohne `--index`) abgerufen, Ablage `stress-YYYYMMDD-HHMMSS.json.gz`
+  mit dem Zeitstempel des Praemienlaufs; konfiguriert im Abschnitt `stress` der `universe.yaml`
+- IBKR (dieselbe Sitzung wie der Praemienlauf): VIX1D, VIX9D, VIX, VIX3M, VIX6M, VIX1Y, VSTOXX als laufender
+  Wert und die naechsten drei VSTOXX-Futures
+- STOXX (HTTP, Schlusskurse des Vortags): zwoelf feste VSTOXX-Laufzeiten (30-360 Tage) und acht
+  Verfalls-Indizes (1-24 Monate), je Index eine Datei `h_<symbol>.txt`; abgerufen wird nur das Dateiende
+- `eule screener stress-show [--date YYYY-MM-DD]` — zeigt den letzten Lauf und die Verhaeltnisse kurz/lang
+- Luecken einzelner Reihen stehen in der Ablage und loesen keinen Scheduler-Fehler aus
 
 Risikoeinschaetzung (siehe `assessment.py`) — entsteht ausserhalb von Eule im Skill `/screener-risiko`
 (`~/.claude/commands/screener-risiko.md`, LLM + Websuche auf Basis der Risikodaten):

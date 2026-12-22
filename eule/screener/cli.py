@@ -263,3 +263,48 @@ def screener_assess_show(
         for url in item["sources"]:
             console.print(f"[dim]{key}: {url}[/dim]")
     console.print(f"[dim]Quelle: {path}[/dim]")
+
+
+def _tenor(row: dict) -> str:
+    if row["expiry"]:
+        return row["expiry"]
+    if row["months"]:
+        return f"{row['months']} Mon."
+    return f"{row['days']} T." if row["days"] else "—"
+
+
+@screener_app.command(name="stress-show")
+def screener_stress_show(
+    run_date: str = typer.Option(None, "--date", help="Lauf eines Tages (YYYY-MM-DD), Default: letzter Lauf"),
+    output_format: str = typer.Option("table", "--format", help="Output-Format: table oder json"),
+) -> None:
+    """Abgelegten Marktstress anzeigen (eingepreiste Schwankung nach Laufzeit, ohne Bewertung)."""
+    from eule.screener.store import find_stress, read_json
+    from eule.screener.stress import ratios, stress_errors
+
+    path = find_stress(run_date)
+    if path is None:
+        console.print("[red]Fehler:[/red] Keine Marktstress-Daten gefunden")
+        raise typer.Exit(1)
+    data = read_json(path)
+    pairs = ratios(data)
+
+    if output_format == "json":
+        output_json({"file": str(path), "errors": stress_errors(data), "ratios": pairs, **data})
+        return
+
+    table = Table(title=f"Marktstress {data['run_ts'][:16].replace('T', ' ')}")
+    for col in ("Markt", "Quelle", "Reihe", "Laufzeit/Verfall", "Wert", "Stand", "Fehler"):
+        table.add_column(col, justify="right" if col == "Wert" else "left")
+    for row in data["series"]:
+        if row["source"] == "stoxx":
+            stand = f"Schluss {row['as_of']}" if row["as_of"] else "—"
+        else:
+            stand = "Schlusskurs" if row["is_close"] else (row["md_status"] or "—")
+        table.add_row(row["market"], row["source"], row["series"], _tenor(row), _fmt(row["value"]), stand,
+                      row["error"] or "")
+    console.print(table)
+    if pairs:
+        console.print("Verhaeltnis kurz/lang: "
+                      + ", ".join(f"{p['short']}/{p['long']} {p['ratio']:.2f}" for p in pairs))
+    console.print(f"[dim]Quelle: {path}[/dim]")

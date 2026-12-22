@@ -19,6 +19,7 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(run, "ibkr_client", lambda: FakeClient())
     monkeypatch.setattr(run, "ig_service", lambda: FakeService())
     monkeypatch.setattr(run, "load_universe", lambda: (PARAMS, {"dax": DAX_WITH_IG}))
+    monkeypatch.setattr(run, "load_stress_config", lambda: None)
     return tmp_path
 
 

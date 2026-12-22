@@ -89,3 +89,8 @@ def load_universe(path: Path | None = None) -> tuple[ScreenParams, dict[str, Ind
             gdelt_country=(item.get("risk") or {}).get("gdelt"),
         )
     return params, indices
+
+
+def load_stress_config(path: Path | None = None) -> dict | None:
+    """Liest den Abschnitt `stress` der Universe-Datei (None, wenn er fehlt)."""
+    return yaml.safe_load((path or UNIVERSE_FILE).read_text()).get("stress")

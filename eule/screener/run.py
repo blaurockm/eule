@@ -6,10 +6,10 @@ from zoneinfo import ZoneInfo
 
 from loguru import logger
 
-from eule.screener import ibkr, ig, risk
+from eule.screener import ibkr, ig, risk, stress
 from eule.screener.chain import IndexResult
-from eule.screener.store import write_risk, write_run
-from eule.screener.universe import load_risk_params, load_universe
+from eule.screener.store import write_risk, write_run, write_stress
+from eule.screener.universe import load_risk_params, load_stress_config, load_universe
 
 
 def _adapter(broker_type: str, adapter_cls):
@@ -53,12 +53,32 @@ def run_risk_fetch(index_keys: list[str] | None = None) -> tuple[Path, dict]:
     return path, data
 
 
+def _store_stress(client, now: datetime) -> None:
+    """Marktstress mit dem vollen Lauf ablegen; ein Fehler hier laesst den Praemienlauf unberuehrt."""
+    config = load_stress_config()
+    if not config:
+        return
+    try:
+        data = stress.fetch_stress(client, config, now)
+        write_stress(data, now)
+        for error in stress.stress_errors(data):
+            logger.warning(f"Screener-Stress: Luecke — {error}")
+    except Exception as e:
+        logger.warning(f"Screener-Stress: Abruf fehlgeschlagen: {e}")
+    finally:
+        try:
+            client.get("iserver/marketdata/unsubscribeall")
+        except Exception as e:
+            logger.debug(f"unsubscribeall fehlgeschlagen: {e}")
+
+
 def run_fetch(
     index_keys: list[str] | None = None, with_ig: bool = True
 ) -> tuple[datetime, Path | None, list[IndexResult]]:
     """Ruft IBKR und danach IG ab und legt alle Zeilen als einen Lauf ab.
 
     IG laeuft nach IBKR, weil es dessen Indexstand und Strikes als Bezug nutzt.
+    Ein voller Lauf (ohne Indexauswahl) legt zusaetzlich den Marktstress ab.
 
     Returns:
         (Laufzeitpunkt, Ablagedatei oder None wenn keine Daten, Ergebnis je Index und Broker)
@@ -67,7 +87,10 @@ def run_fetch(
 
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     run_ts = now.isoformat(timespec="seconds")
-    results = ibkr.fetch_universe(ibkr_client(), params, specs, now.date(), run_ts)
+    client = ibkr_client()
+    results = ibkr.fetch_universe(client, params, specs, now.date(), run_ts)
+    if index_keys is None:
+        _store_stress(client, now)
 
     ig_specs = [s for s in specs if s.ig_name]
     if with_ig and ig_specs:

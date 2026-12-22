@@ -1,4 +1,4 @@
-"""Ablage der Screener-Laeufe: je Lauf eine komprimierte CSV (Praemien) bzw. JSON-Datei (Risikodaten, Einschaetzungen)."""
+"""Ablage der Screener-Laeufe: je Lauf eine komprimierte CSV (Praemien) bzw. JSON-Datei (Risikodaten, Einschaetzungen, Marktstress)."""
 
 import csv
 import gzip
@@ -67,6 +67,7 @@ def read_run(path: Path) -> list[dict]:
 _JSON_SUFFIX = ".json.gz"
 _RISK_PREFIX = "risk-"
 _ASSESSMENT_PREFIX = "assessment-"
+_STRESS_PREFIX = "stress-"
 
 
 def _write_json(prefix: str, data: dict, run_ts: datetime, base_dir: Path | None) -> Path:
@@ -110,3 +111,13 @@ def write_assessment(data: dict, run_ts: datetime, base_dir: Path | None = None)
 def find_assessment(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
     """Letzte Einschaetzung, optional die letzte eines Tages (YYYY-MM-DD)."""
     return _find_json(_ASSESSMENT_PREFIX, run_date, base_dir)
+
+
+def write_stress(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
+    """Schreibt die Marktstress-Daten eines Laufs als stress-YYYYMMDD-HHMMSS.json.gz."""
+    return _write_json(_STRESS_PREFIX, data, run_ts, base_dir)
+
+
+def find_stress(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
+    """Letzte Marktstress-Datei, optional die letzte eines Tages (YYYY-MM-DD)."""
+    return _find_json(_STRESS_PREFIX, run_date, base_dir)
