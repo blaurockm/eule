@@ -142,7 +142,9 @@ Praemienseite, IBKR als Hauptquelle und IG als zweite Quelle. Keine Griechen, ke
 Score — Vergleich rein ueber Preise.
 
 - `universe.yaml` — Indizes (IBKR-conid, IG-Marktname, Waehrung, Strike-Raster), Band
-  (10-25 % unter Kurs) und Laufzeitfenster (14-56 Tage)
+  (10-25 % unter Kurs) und Laufzeitfenster (14-56 Tage). Ein Index ohne Abschnitt `risk`
+  (xsp: Mini-S&P 500, gleicher Index wie spx) wird nur fuer Praemien abgerufen und fehlt in
+  Risikodaten und Risikoeinschaetzung
 - `eule screener fetch [--index KEY] [--no-ig]` — holt je Index die Puts auf dem runden
   Strike-Raster und legt den Lauf als `puts-YYYYMMDD-HHMMSS.csv.gz` ab (eine Zeile je
   Kontrakt und Broker, Spalte `broker`)

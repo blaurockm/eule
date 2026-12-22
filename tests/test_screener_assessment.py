@@ -70,7 +70,9 @@ def test_all_problems_are_reported_together():
 
 def _full() -> dict:
     data = copy.deepcopy(VALID)
-    data["indices"] = {k: copy.deepcopy(VALID["indices"]["omxs30"]) for k in load_universe()[1]}
+    data["indices"] = {
+        k: copy.deepcopy(VALID["indices"]["omxs30"]) for k, spec in load_universe()[1].items() if spec.has_risk
+    }
     data["indices"]["dax"] = copy.deepcopy(VALID["indices"]["dax"])
     return data
 

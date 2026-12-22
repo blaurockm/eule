@@ -48,7 +48,7 @@ def _select_specs(index_keys: list[str] | None) -> tuple:
 def run_risk_fetch(index_keys: list[str] | None = None) -> tuple[Path, dict]:
     """Holt die Risikodaten (Polymarket, GDELT) und legt sie als einen Lauf ab."""
     _, specs = _select_specs(index_keys)
-    data = risk.fetch_risk(specs, load_risk_params())
+    data = risk.fetch_risk([s for s in specs if s.has_risk], load_risk_params())
     path = write_risk(data, datetime.fromisoformat(data["run_ts"]))
     return path, data
 

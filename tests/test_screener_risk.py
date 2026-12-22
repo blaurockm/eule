@@ -173,7 +173,7 @@ def test_shipped_risk_config_loads():
     assert "Politics" in params.include_tags and "Sports" in params.exclude_tags
     assert params.min_event_volume > 0 and params.max_markets_per_event > 0
     _, indices = load_universe()
-    assert all(spec.risk_terms for spec in indices.values())
+    assert [k for k, spec in indices.items() if not spec.has_risk] == ["xsp"]
     assert indices["ftsemib"].gdelt_country == "italy"
     assert indices["estx50"].gdelt_country is None
 
@@ -218,3 +218,16 @@ def test_risk_show_top_and_brief(tmp_path, monkeypatch):
     assert entry["polymarket"]["events"][0]["markets"][0]["prices"] == [0.05, 0.95]
     assert "series" not in entry["gdelt"]["tone"] and entry["gdelt"]["tone"]["mean_7d"] is not None
     assert runner.invoke(app, ["screener", "risk-show", "--brief"]).exit_code == 0
+
+
+def test_risk_run_skips_indices_without_risk_config(monkeypatch, tmp_path):
+    from eule.screener import run
+
+    mini = IndexSpec(key="xsp", name="Mini-S&P 500", country="US", currency="USD", strike_step=10, ibkr_symbol="XSP")
+    monkeypatch.setenv("EULE_SCREENER_DIR", str(tmp_path))
+    monkeypatch.setattr(run, "load_universe", lambda: (None, {"ftsemib": ITALY, "xsp": mini}))
+    monkeypatch.setattr(run, "load_risk_params", lambda: PARAMS)
+    fetch = risk.fetch_risk
+    monkeypatch.setattr(run.risk, "fetch_risk", lambda specs, params: fetch(specs, params, client=FakeHttp()))
+    _, data = run.run_risk_fetch()
+    assert list(data["indices"]) == ["ftsemib"]

@@ -23,6 +23,11 @@ class IndexSpec:
     risk_terms: tuple[str, ...] = ()
     gdelt_country: str | None = None
 
+    @property
+    def has_risk(self) -> bool:
+        """Ob fuer den Index eigene Risikodaten abgerufen und eingeschaetzt werden."""
+        return bool(self.risk_terms or self.gdelt_country)
+
 
 @dataclass(frozen=True)
 class ScreenParams:

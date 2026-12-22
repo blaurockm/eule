@@ -201,7 +201,9 @@ def screener_assess_import(
 
     try:
         text = sys.stdin.read() if file == "-" else open(file, encoding="utf-8").read()
-        data = validate_assessment(json.loads(text), list(load_universe()[1]))
+        data = validate_assessment(
+            json.loads(text), [k for k, spec in load_universe()[1].items() if spec.has_risk]
+        )
     except (OSError, ValueError) as e:  # AssessmentError und JSONDecodeError sind ValueError
         kind = "Einschaetzung abgelehnt" if isinstance(e, AssessmentError) else "Eingabe nicht lesbar"
         if output_format == "json":

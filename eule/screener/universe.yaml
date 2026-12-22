@@ -8,6 +8,8 @@
 #          - FTSE MIB, IBEX, SMI: keine Monatsoptionen bei IG gefunden
 #          - AEX, OMXS30: Optionen existieren ("Netherlands 25", "Sweden 30"), die
 #            Suche Version 2 liefert sie aber nicht (Stand 2026-12-18)
+# risk: Fehlt der Abschnitt, hat der Index keine eigenen Risikodaten und keine eigene
+#       Einschaetzung (xsp: gleicher Index wie spx, nur ein Zehntel so gross)
 
 band:
   min_distance_pct: 10
@@ -112,3 +114,9 @@ indices:
     ibkr: {symbol: SPX}
     risk: {polymarket: [Fed decision, US recession, government shutdown, debt ceiling], gdelt: unitedstates}
     ig: {name: US 500}
+  xsp:
+    name: Mini-S&P 500
+    country: US
+    currency: USD
+    strike_step: 10
+    ibkr: {symbol: XSP, conid: 137851301}

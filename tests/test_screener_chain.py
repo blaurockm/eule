@@ -103,7 +103,8 @@ class TestUniverse:
         params, indices = load_universe()
         assert (params.min_distance_pct, params.max_distance_pct) == (10, 25)
         assert (params.min_dte, params.max_dte) == (14, 56)
-        assert len(indices) == 10
+        assert len(indices) == 11
         assert indices["dax"].ibkr_conid == "825711"
         assert indices["spx"].ibkr_conid is None
+        assert (indices["xsp"].ibkr_symbol, indices["xsp"].strike_step) == ("XSP", 10)
         assert all(spec.strike_step > 0 for spec in indices.values())
