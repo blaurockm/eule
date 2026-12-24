@@ -53,6 +53,7 @@ class FakeService:
 @pytest.fixture(autouse=True)
 def _no_sleep(monkeypatch):
     monkeypatch.setattr(ig.time, "sleep", lambda _: None)
+    monkeypatch.setattr(positions, "get_fx_rate", lambda a, b: 0.9)
 
 
 def test_keeps_short_puts_of_the_universe_and_lists_the_rest():
@@ -62,6 +63,7 @@ def test_keeps_short_puts_of_the_universe_and_lists_the_rest():
     spx, stoxx = data["positions"]
     assert spx["expiry"] == "2027-01-15" and spx["dte"] == 22 and spx["spot"] == 7450.0
     assert (spx["entry"], spx["bid"], spx["offer"], spx["md_status"]) == (9.08, 4.6, 5.2, "realtime")
+    assert (spx["point_value"], spx["fx_to_eur"], spx["currency"]) == (1.0, 0.9, "EUR")
     assert stoxx["md_status"] == "edits_only" and stoxx["opened"] == "2026-12-21"
     assert data["other"] == ["Eu Stocks 50 5500 PUT (E1)", "US 500 7000 CALL ($1)", "Japan 225 40000 PUT",
                              "Germany 40 Cash (1 EUR)"]
@@ -77,11 +79,12 @@ def test_fetch_failure_and_missing_spot_are_recorded():
 
 
 POSITION = {"index": "spx", "strike": 6600.0, "dte": 22, "entry": 9.08, "bid": 4.6, "offer": 5.2, "spot": 7450.0,
-            "md_status": "realtime"}
+            "md_status": "realtime", "point_value": 1.0, "fx_to_eur": 0.9}
 
 
 def _row(index, strike, dte, bid, distance_pct, broker="ig"):
-    return {"index": index, "broker": broker, "strike": strike, "dte": dte, "bid": bid, "distance_pct": distance_pct}
+    return {"index": index, "broker": broker, "strike": strike, "dte": dte, "bid": bid, "distance_pct": distance_pct,
+            "premium_eur": bid}
 
 
 def test_assess_computes_metrics_and_picks_best_candidate_across_indices():
@@ -89,7 +92,8 @@ def test_assess_computes_metrics_and_picks_best_candidate_across_indices():
     rows = [
         _row("spx", 6600.0, 22, 4.6, 11.4),            # dieselbe Option: Geld < Brief, nie besser
         _row("dax", 21500.0, 22, 20.0, 14.0),          # mehr Abstand, mehr p. a.
-        _row("stoxx50", 5400.0, 22, 6.0, 14.3),        # mehr Abstand, am meisten p. a.
+        _row("stoxx50", 5400.0, 27, 7.0, 14.3),        # mehr Abstand, bestes mit aehnlicher Laufzeit
+        _row("stoxx50", 5400.0, 50, 30.0, 14.3),       # laengere Laufzeit, am meisten p. a.
         _row("dax", 22500.0, 22, 60.0, 10.0),          # weniger Abstand
         _row("dax", 21500.0, 22, 90.0, 14.0, "ibkr"),  # anderer Broker
         _row("dax", 20000.0, 22, None, 20.0),
@@ -98,15 +102,18 @@ def test_assess_computes_metrics_and_picks_best_candidate_across_indices():
     assert result["captured_pct"] == pytest.approx((1 - 5.2 / 9.08) * 100)
     assert result["rest_yield_pa"] == pytest.approx(rest)
     assert result["distance_pct"] == pytest.approx(850 / 7450 * 100)
-    assert (result["better"]["index"], result["better"]["strike"]) == ("stoxx50", 5400.0)
-    assert result["better"]["yield_pa"] == pytest.approx(6.0 / 5400 * 365 / 22 * 100)
+    assert (result["better"]["index"], result["better"]["dte"]) == ("stoxx50", 50)
+    assert result["better"]["yield_pa"] == pytest.approx(30.0 / 5400 * 365 / 50 * 100)
+    assert result["better"]["net_eur"] == pytest.approx(30.0 - 5.2 * 0.9)
+    assert (result["better_similar"]["index"], result["better_similar"]["dte"]) == ("stoxx50", 27)
+    assert result["better_similar"]["net_eur"] == pytest.approx(7.0 - 5.2 * 0.9)
     assert result["flags"] == []
 
 
 def test_assess_flags():
     position = {**POSITION, "offer": 4.0, "strike": 6800.0, "md_status": "edits_only"}
     result = positions.assess_position(position, [], 10, "akut")
-    assert result["better"] is None
+    assert result["better"] is None and result["better_similar"] is None
     assert result["flags"] == ["50 % vereinnahmt", "Abstand unter 10 %", "Risikostufe akut", "Markt edits_only"]
 
 

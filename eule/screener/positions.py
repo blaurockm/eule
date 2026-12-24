@@ -7,18 +7,23 @@ feste Regel auf abgelegten Daten:
 - vereinnahmt  = 1 - Rueckkaufkurs / Einstand
 - Rest p. a.   = Rueckkaufkurs / Strike * 365 / Resttage
 - besser       = IG-Kandidat des Laufs (alle Indizes) mit mindestens gleichem Abstand
-                 und hoeherer Jahrespraemie (Geldkurs) als die Restrendite der Position
+                 und hoeherer Jahrespraemie (Geldkurs) als die Restrendite der Position;
+                 einmal ueber alle Laufzeiten, einmal nur mit aehnlicher Restlaufzeit
+- Tausch netto = Praemie des Kandidaten (Geldkurs) - Rueckkauf der Position (Briefkurs),
+                 in EUR je Kontrakt; Positionsgroesse bleibt unberuecksichtigt
 """
 
 from datetime import date
 
 from loguru import logger
 
+from eule.fx import get_fx_rate
 from eule.screener import ig
 from eule.screener.chain import IndexResult
 from eule.screener.universe import IndexSpec, ScreenParams
 
 CAPTURED_THRESHOLD_PCT = 50.0
+SIMILAR_DTE_DAYS = 7
 
 
 def _match_spec(label: str, specs: list[IndexSpec]) -> IndexSpec | None:
@@ -55,10 +60,14 @@ def fetch_short_puts(
 
         epic = str(market.get("epic", ""))
         expiry = ig.parse_expiry(str(market.get("expiry", "")))
+        currency = str(position.get("currency") or spec.currency)
+        point_value = None
         try:
-            expiry = ig._series_details(service, epic)[0] or expiry
+            last_dealing, point_value, details_currency = ig._series_details(service, epic)
+            expiry, currency = last_dealing or expiry, details_currency or currency
         except Exception as e:
             logger.warning(f"Screener-Positionen (IG): Kontraktdetails {epic}: {e}")
+            data["errors"].append(f"{name}: Kontraktdetails fehlen ({e})")
         if expiry is None:
             data["errors"].append(f"{name}: Verfall nicht ermittelbar")
         reference = references.get(spec.key)
@@ -75,7 +84,9 @@ def fetch_short_puts(
             "entry": float(position.get("level") or 0) or None,
             "bid": float(market.get("bid") or 0) or None,  # IG meldet "kein Kurs" als 0.0
             "offer": float(market.get("offer") or 0) or None,
-            "currency": str(position.get("currency") or spec.currency),
+            "currency": currency,
+            "point_value": point_value,
+            "fx_to_eur": get_fx_rate(currency, "EUR"),
             "spot": reference.spot if reference else None,
             "md_status": ig._md_status(market),
             "opened": str(position.get("createdDateUTC") or "")[:10] or None,
@@ -89,7 +100,7 @@ def _yield_pa(price: float, strike: float, dte: int) -> float:
 
 
 def assess_position(position: dict, rows: list[dict], min_distance_pct: float, level: str | None) -> dict:
-    """Kennzahlen, besserer IG-Kandidat und Markierungen fuer eine Position.
+    """Kennzahlen, bessere IG-Kandidaten (alle Laufzeiten / aehnliche Laufzeit) und Markierungen fuer eine Position.
 
     Args:
         rows: Zeilen des Praemienlaufs (alle Broker; verglichen wird nur mit IG)
@@ -100,16 +111,27 @@ def assess_position(position: dict, rows: list[dict], min_distance_pct: float, l
     rest_yield_pa = _yield_pa(offer, position["strike"], dte) if offer and dte and dte > 0 else None
     distance_pct = (spot - position["strike"]) / spot * 100 if spot else None
 
-    better = None
-    if rest_yield_pa is not None and distance_pct is not None:
+    buyback_eur = offer * position["point_value"] * position["fx_to_eur"] if offer and position["point_value"] else None
+
+    def best(similar_only: bool) -> dict | None:
+        pick = None
+        if rest_yield_pa is None or distance_pct is None:
+            return None
         for row in rows:
             if row.get("broker") != "ig" or not row.get("bid") or not row.get("strike") or not row.get("dte"):
                 continue
             if row.get("distance_pct") is None or row["distance_pct"] < distance_pct:
                 continue
+            if similar_only and abs(row["dte"] - dte) > SIMILAR_DTE_DAYS:
+                continue
             yield_pa = _yield_pa(row["bid"], row["strike"], row["dte"])
-            if yield_pa > rest_yield_pa and (better is None or yield_pa > better["yield_pa"]):
-                better = {**row, "yield_pa": yield_pa}
+            if yield_pa > rest_yield_pa and (pick is None or yield_pa > pick["yield_pa"]):
+                premium_eur = row.get("premium_eur")
+                net_eur = premium_eur - buyback_eur if premium_eur is not None and buyback_eur is not None else None
+                pick = {**row, "yield_pa": yield_pa, "net_eur": net_eur}
+        return pick
+
+    better, better_similar = best(False), best(True)
 
     flags = []
     if captured_pct is not None and captured_pct >= CAPTURED_THRESHOLD_PCT:
@@ -121,4 +143,4 @@ def assess_position(position: dict, rows: list[dict], min_distance_pct: float, l
     if position["md_status"] not in ("realtime", "delayed"):
         flags.append(f"Markt {position['md_status']}")
     return {**position, "captured_pct": captured_pct, "rest_yield_pa": rest_yield_pa, "distance_pct": distance_pct,
-            "better": better, "flags": flags}
+            "better": better, "better_similar": better_similar, "flags": flags}

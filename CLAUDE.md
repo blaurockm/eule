@@ -159,7 +159,8 @@ IG-Positionen (siehe `positions.py`) — offene Short-Puts auf Indizes des Unive
   Praemienlaufs abgerufen, Ablage `positions-YYYYMMDD-HHMMSS.json.gz` mit dem Zeitstempel des Praemienlaufs
 - Feste Regel je Position: vereinnahmt = 1 − Rueckkauf (Briefkurs) / Einstand; Rest % p. a. = Rueckkauf / Strike
   aufs Jahr; "besser" = IG-Kontrakt des Laufs (alle Indizes) mit mindestens gleichem Abstand und hoeherer
-  Jahrespraemie (Geldkurs) als der Rest
+  Jahrespraemie (Geldkurs) als der Rest — einmal ueber alle Laufzeiten, einmal mit hoechstens 7 Tagen
+  Unterschied zur Restlaufzeit der Position; dazu "Tausch netto" (Praemie Kandidat − Rueckkauf, EUR je Kontrakt)
 - Markierungen: ab 50 % vereinnahmt, Abstand unter der Bandgrenze, Risikostufe akut, Markt nicht handelbar
 - Andere IG-Positionen (Calls, Long, fremde Maerkte) werden nur namentlich genannt
 

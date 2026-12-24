@@ -10,7 +10,7 @@ from datetime import datetime
 
 from eule.monitoring.render import _EMAIL_STYLE, _email_document, _esc
 from eule.screener.chain import IndexResult
-from eule.screener.positions import assess_position
+from eule.screener.positions import SIMILAR_DTE_DAYS, assess_position
 from eule.screener.risk import risk_errors
 from eule.screener.stress import ratios, stress_errors
 
@@ -79,6 +79,13 @@ def _pct(value: float | None, digits: int = 1) -> str:
     return "—" if value is None else f"{_num(value, digits)} %"
 
 
+def _candidate(c: dict | None) -> str:
+    if not c:
+        return "—"
+    return (f"{c['index']} {_num(c['strike'], 0)} {_day(c['expiry'])} ({c['dte']} T.): {_num(c['yield_pa'])} % p. a., "
+            f"Abstand {_num(c['distance_pct'], 1)} %, Tausch netto {_num(c['net_eur'], 0)} EUR")
+
+
 def _positions_section(positions: dict | None, rows: list[dict], assessment: dict | None) -> str:
     title = _h3("IG-Positionen — Short-Puts")
     if positions is None:
@@ -89,24 +96,24 @@ def _positions_section(positions: dict | None, rows: list[dict], assessment: dic
         table_rows, verdict_rows = [], []
         for raw in positions["positions"]:
             p = assess_position(raw, rows, positions["min_distance_pct"], (levels.get(raw["index"]) or {}).get("level"))
-            b = p["better"]
-            better = (f"{b['index']} {_num(b['strike'], 0)} {_day(b['expiry'])}: {_num(b['yield_pa'])} % p. a., "
-                      f"Abstand {_num(b['distance_pct'], 1)} %") if b else "—"
             table_rows.append([
                 p["index"], _day(p["expiry"]), "—" if p["dte"] is None else str(p["dte"]), _num(p["strike"], 0),
                 _num(p["size"], 0), _pct(p["distance_pct"]), _num(p["entry"]), _num(p["offer"]),
                 _pct(p["captured_pct"], 0), _num(p["rest_yield_pa"])])
-            verdict_rows.append([f"{p['index']} {_num(p['strike'], 0)} {_day(p['expiry'])}", better,
-                                 ", ".join(p["flags"]) or "—"])
+            verdict_rows.append([f"{p['index']} {_num(p['strike'], 0)} {_day(p['expiry'])}", _candidate(p["better"]),
+                                 _candidate(p["better_similar"]), ", ".join(p["flags"]) or "—"])
         out += _table(
             [("Index", False), ("Verfall", False), ("Tage", True), ("Strike", True), ("Groesse", True),
              ("Abstand", True), ("Einstand", True), ("Rueckkauf", True), ("Vereinnahmt", True),
              ("Rest % p. a.", True)], table_rows)
-        out += _table([("Position", False), ("Besser bei IG", False), ("Hinweise", False)], verdict_rows)
+        out += _table([("Position", False), ("Besser bei IG", False), ("Besser, aehnliche Laufzeit", False),
+                       ("Hinweise", False)], verdict_rows)
         out += _note("Rueckkauf = Briefkurs. Vereinnahmt = 1 − Rueckkauf / Einstand. Rest % p. a. = Rueckkauf / Strike, "
                      "aufs Jahr gerechnet. Besser bei IG = Kontrakt des Laufs (alle Indizes, Band und Laufzeitfenster "
                      "des Screeners) mit mindestens gleichem Abstand und hoeherer Jahrespraemie als der Rest; "
-                     "gezeigt wird der mit der hoechsten.")
+                     f"gezeigt wird der mit der hoechsten. Aehnliche Laufzeit = hoechstens {SIMILAR_DTE_DAYS} Tage "
+                     "Unterschied zur Position. Tausch netto = Praemie des Kandidaten (Geldkurs) minus Rueckkauf "
+                     "(Briefkurs), in EUR je Kontrakt, ohne Positionsgroesse.")
     else:
         out += _note("Keine offenen Short-Puts auf Indizes des Universums.", "info")
     if positions["other"]:
