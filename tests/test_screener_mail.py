@@ -37,6 +37,11 @@ STRESS = {"run_ts": "2026-12-22T15:45:00+01:00", "series": [
 RISK = {"run_ts": "2026-12-22T07:30:11+01:00", "indices": {"dax": {
     "name": "DAX", "country": "DE", "polymarket": {"terms": ["Germany"], "events": [{}, {}], "error": None},
     "gdelt": {"country": "germany", "tone": None, "error": "Ratenlimit"}}}}
+POSITIONS = {"run_ts": "2026-12-22T15:45:00+01:00", "min_distance_pct": 10, "other": ["US 500 7000 CALL ($1)"],
+             "errors": ["Japan: Verfall nicht ermittelbar"], "positions": [
+    {"index": "spx", "name": "US 500 6600 PUT ($1)", "epic": "E", "expiry": "2027-01-15", "dte": 24, "strike": 6600.0,
+     "size": 4.0, "entry": 9.08, "bid": 0.1, "offer": 0.2, "currency": "USD", "spot": 7300.0,
+     "md_status": "realtime", "opened": "2026-12-21"}]}
 ASSESSMENT = {"assessed_at": "2026-12-19T16:35:57+01:00", "global": {"summary": "Oel <teuer> & Notenbanken straff."},
               "indices": {"dax": {"level": "erhoeht"}}}
 
@@ -50,7 +55,12 @@ def test_best_put_is_highest_annualised_bid_on_strike_per_index_and_broker():
 
 def test_mail_shows_all_sections_and_gaps():
     results = [IndexResult(key="dax"), IndexResult(key="dax", broker="ig", errors=["IG-Anmeldung fehlgeschlagen"])]
-    html = mail.render_screener_email_html(NOW, ROWS, results, STRESS, RISK, ASSESSMENT)
+    html = mail.render_screener_email_html(NOW, ROWS, results, STRESS, RISK, ASSESSMENT, POSITIONS)
+    order = [html.index(t) for t in ("IG-Positionen", "Beste IG-Praemie", "Marktstress", "Luecken",
+                                     "Beste IBKR-Praemie")]
+    assert order == sorted(order)
+    assert "dax 23\u202f000 15.01.: 1,15 % p. a., Abstand 10,7 %" in html and "50 % vereinnahmt" in html
+    assert "Nicht bewertet: US 500 7000 CALL ($1)." in html and "IG-Positionen: Japan: Verfall" in html
     assert "Screener — 22.12.2026 15:45" in html and "12.02." in html and "23\u202f000" in html
     assert "VIX9D 14,8 · VIX 17,8" in html and "Future 20.01. 18,9" in html and "VSTOXX Schluss 21.12." in html
     assert "VIX9D/VIX 0,83" in html
@@ -61,8 +71,8 @@ def test_mail_shows_all_sections_and_gaps():
 
 
 def test_mail_without_data_names_what_is_missing():
-    html = mail.render_screener_email_html(NOW, [], [IndexResult(key="dax")], None, None, None)
-    for text in ("Kein Kontrakt mit Geldkurs", "Kein Marktstress-Lauf", "Kein Risikolauf", "Keine."):
+    html = mail.render_screener_email_html(NOW, [], [IndexResult(key="dax")], None, None, None, None)
+    for text in ("Kein Positionsabruf", "Kein Kontrakt mit Geldkurs", "Kein Marktstress-Lauf", "Kein Risikolauf", "Keine."):
         assert text in html
 
 

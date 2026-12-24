@@ -6,9 +6,9 @@ from zoneinfo import ZoneInfo
 
 from loguru import logger
 
-from eule.screener import ibkr, ig, risk, stress
+from eule.screener import ibkr, ig, positions, risk, stress
 from eule.screener.chain import IndexResult
-from eule.screener.store import write_risk, write_run, write_stress
+from eule.screener.store import write_positions, write_risk, write_run, write_stress
 from eule.screener.universe import load_risk_params, load_stress_config, load_universe
 
 
@@ -78,7 +78,8 @@ def run_fetch(
     """Ruft IBKR und danach IG ab und legt alle Zeilen als einen Lauf ab.
 
     IG laeuft nach IBKR, weil es dessen Indexstand und Strikes als Bezug nutzt.
-    Ein voller Lauf (ohne Indexauswahl) legt zusaetzlich den Marktstress ab.
+    Ein voller Lauf (ohne Indexauswahl) legt zusaetzlich den Marktstress und die
+    offenen IG-Short-Puts ab.
 
     Returns:
         (Laufzeitpunkt, Ablagedatei oder None wenn keine Daten, Ergebnis je Index und Broker)
@@ -104,6 +105,9 @@ def run_fetch(
         else:
             references = {r.key: r for r in results}
             results += ig.fetch_universe(service, params, ig_specs, now.date(), run_ts, references)
+            if index_keys is None:
+                write_positions(
+                    positions.fetch_short_puts(service, ig_specs, params, now.date(), run_ts, references), now)
 
     rows = [q.to_dict() for r in results for q in r.quotes]
     path = write_run(rows, now) if rows else None

@@ -81,3 +81,12 @@ def test_scheduler_job_raises_and_names_failed_broker(monkeypatch):
 
 def test_summary_carries_broker():
     assert IndexResult(key="dax", broker="ig").summary()["broker"] == "ig"
+
+
+def test_full_run_stores_ig_positions_and_index_run_does_not(_isolated):
+    from eule.screener.store import find_positions, read_json
+
+    run.run_fetch(["dax"])
+    assert find_positions() is None
+    now, _, _ = run.run_fetch()
+    assert read_json(find_positions())["run_ts"] == now.isoformat(timespec="seconds")

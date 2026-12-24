@@ -150,8 +150,18 @@ Score — Vergleich rein ueber Preise.
   Kontrakt und Broker, Spalte `broker`)
 - `eule screener show [--index KEY] [--broker ibkr|ig] [--date YYYY-MM-DD]` — zeigt den letzten Lauf
 - Scheduler-Job `screener_fetch` (Mo-Fr 15:45 in `~/.eule/schedule.yaml`)
-- Mit `notify: [email]` am Job geht nach dem Lauf die Tagesmail raus (siehe `mail.py`): beste Praemie je
-  Index und Broker, Marktstress, Risikodaten des letzten Risikolaufs mit Stufe der letzten Einschaetzung, Luecken
+- Mit `notify: [email]` am Job geht nach dem Lauf die Tagesmail raus (siehe `mail.py`): IG-Positionen, beste
+  IG-Praemie je Index, Marktstress, Risikodaten des letzten Risikolaufs mit Stufe der letzten Einschaetzung,
+  Luecken, am Ende die beste IBKR-Praemie je Index
+
+IG-Positionen (siehe `positions.py`) — offene Short-Puts auf Indizes des Universums:
+- Werden mit jedem vollen `eule screener fetch` (ohne `--index`, nicht mit `--no-ig`) in der IG-Session des
+  Praemienlaufs abgerufen, Ablage `positions-YYYYMMDD-HHMMSS.json.gz` mit dem Zeitstempel des Praemienlaufs
+- Feste Regel je Position: vereinnahmt = 1 − Rueckkauf (Briefkurs) / Einstand; Rest % p. a. = Rueckkauf / Strike
+  aufs Jahr; "besser" = IG-Kontrakt des Laufs (alle Indizes) mit mindestens gleichem Abstand und hoeherer
+  Jahrespraemie (Geldkurs) als der Rest
+- Markierungen: ab 50 % vereinnahmt, Abstand unter der Bandgrenze, Risikostufe akut, Markt nicht handelbar
+- Andere IG-Positionen (Calls, Long, fremde Maerkte) werden nur namentlich genannt
 
 Besonderheiten des IBKR-Abrufs (siehe `ibkr.py`):
 - Vor Kontraktabfragen ist die Symbolsuche als Aufwaermabfrage noetig.

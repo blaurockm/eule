@@ -1,13 +1,16 @@
-"""Tagesmail des Screeners: beste Praemie je Index, Marktstress, Risikodaten, Luecken.
+"""Tagesmail des Screeners: IG-Positionen, beste Praemie je Index, Marktstress, Risikodaten, Luecken.
 
 Fasst den Praemienlauf (15:45) mit dem letzten Risikolauf (07:30) und der letzten
-Einschaetzung zusammen. Reine Darstellung abgelegter Daten, keine Bewertung.
+Einschaetzung zusammen. IG steht vorn, die IBKR-Praemien am Ende. Darstellung
+abgelegter Daten; die Markierungen der IG-Positionen folgen der festen Regel in
+`positions.py`.
 """
 
 from datetime import datetime
 
 from eule.monitoring.render import _EMAIL_STYLE, _email_document, _esc
 from eule.screener.chain import IndexResult
+from eule.screener.positions import assess_position
 from eule.screener.risk import risk_errors
 from eule.screener.stress import ratios, stress_errors
 
@@ -56,20 +59,59 @@ def best_puts(rows: list[dict]) -> list[dict]:
     return list(best.values())
 
 
-def _puts_section(rows: list[dict]) -> str:
-    picks = best_puts(rows)
+def _puts_section(rows: list[dict], broker: str) -> str:
+    title = _h3(f"Beste {broker.upper()}-Praemie je Index")
+    picks = [p for p in best_puts(rows) if p["broker"] == broker]
     if not picks:
-        return _h3("Beste Praemie je Index") + _note("Kein Kontrakt mit Geldkurs im Lauf.", "warn")
+        return title + _note("Kein Kontrakt mit Geldkurs im Lauf.", "warn")
     table = _table(
-        [("Index", False), ("Broker", False), ("Verfall", False), ("Tage", True), ("Strike", True), ("Abstand", True),
+        [("Index", False), ("Verfall", False), ("Tage", True), ("Strike", True), ("Abstand", True),
          ("Geld", True), ("Brief", True), ("Praemie EUR", True), ("% Nominal", True), ("% p. a.", True)],
-        [[p["index"], p["broker"], _day(p["expiry"]), str(p["dte"]), _num(p["strike"], 0),
+        [[p["index"], _day(p["expiry"]), str(p["dte"]), _num(p["strike"], 0),
           f"{_num(p.get('distance_pct'), 1)} %", _num(p["bid"]), _num(p.get("ask")), _num(p.get("premium_eur"), 0),
           _num(p.get("premium_pct_notional"), 3), _num(p["yield_pa"])] for p in picks],
     )
-    return (_h3("Beste Praemie je Index") + table
-            + _note("Auswahl je Index und Broker: hoechster Geldkurs geteilt durch Strike, aufs Jahr gerechnet. "
-                    "Kein Risikomass."))
+    return (title + table
+            + _note("Auswahl je Index: hoechster Geldkurs geteilt durch Strike, aufs Jahr gerechnet. Kein Risikomass."))
+
+
+def _pct(value: float | None, digits: int = 1) -> str:
+    return "—" if value is None else f"{_num(value, digits)} %"
+
+
+def _positions_section(positions: dict | None, rows: list[dict], assessment: dict | None) -> str:
+    title = _h3("IG-Positionen — Short-Puts")
+    if positions is None:
+        return title + _note("Kein Positionsabruf zu diesem Praemienlauf.", "warn")
+    out = title
+    if positions["positions"]:
+        levels = (assessment or {}).get("indices", {})
+        table_rows, verdict_rows = [], []
+        for raw in positions["positions"]:
+            p = assess_position(raw, rows, positions["min_distance_pct"], (levels.get(raw["index"]) or {}).get("level"))
+            b = p["better"]
+            better = (f"{b['index']} {_num(b['strike'], 0)} {_day(b['expiry'])}: {_num(b['yield_pa'])} % p. a., "
+                      f"Abstand {_num(b['distance_pct'], 1)} %") if b else "—"
+            table_rows.append([
+                p["index"], _day(p["expiry"]), "—" if p["dte"] is None else str(p["dte"]), _num(p["strike"], 0),
+                _num(p["size"], 0), _pct(p["distance_pct"]), _num(p["entry"]), _num(p["offer"]),
+                _pct(p["captured_pct"], 0), _num(p["rest_yield_pa"])])
+            verdict_rows.append([f"{p['index']} {_num(p['strike'], 0)} {_day(p['expiry'])}", better,
+                                 ", ".join(p["flags"]) or "—"])
+        out += _table(
+            [("Index", False), ("Verfall", False), ("Tage", True), ("Strike", True), ("Groesse", True),
+             ("Abstand", True), ("Einstand", True), ("Rueckkauf", True), ("Vereinnahmt", True),
+             ("Rest % p. a.", True)], table_rows)
+        out += _table([("Position", False), ("Besser bei IG", False), ("Hinweise", False)], verdict_rows)
+        out += _note("Rueckkauf = Briefkurs. Vereinnahmt = 1 − Rueckkauf / Einstand. Rest % p. a. = Rueckkauf / Strike, "
+                     "aufs Jahr gerechnet. Besser bei IG = Kontrakt des Laufs (alle Indizes, Band und Laufzeitfenster "
+                     "des Screeners) mit mindestens gleichem Abstand und hoeherer Jahrespraemie als der Rest; "
+                     "gezeigt wird der mit der hoechsten.")
+    else:
+        out += _note("Keine offenen Short-Puts auf Indizes des Universums.", "info")
+    if positions["other"]:
+        out += _note("Nicht bewertet: " + ", ".join(positions["other"]) + ".")
+    return out
 
 
 def _stress_line(rows: list[dict], label) -> str:
@@ -117,8 +159,11 @@ def _risk_section(risk: dict | None, assessment: dict | None) -> str:
     return out
 
 
-def _gaps_section(results: list[IndexResult], stress: dict | None, risk: dict | None) -> str:
-    gaps = [f"Praemien {r.key} ({r.broker}): {'; '.join(r.errors)}" for r in results if r.errors]
+def _gaps_section(
+    results: list[IndexResult], stress: dict | None, risk: dict | None, positions: dict | None
+) -> str:
+    gaps = [f"IG-Positionen: {e}" for e in (positions or {}).get("errors", [])]
+    gaps += [f"Praemien {r.key} ({r.broker}): {'; '.join(r.errors)}" for r in results if r.errors]
     gaps += [f"Marktstress {e}" for e in (stress_errors(stress) if stress else [])]
     gaps += [f"Risikodaten {e}" for e in (risk_errors(risk) if risk else [])]
     if not gaps:
@@ -128,23 +173,29 @@ def _gaps_section(results: list[IndexResult], stress: dict | None, risk: dict | 
 
 def render_screener_email_html(
     now: datetime, rows: list[dict], results: list[IndexResult], stress: dict | None, risk: dict | None,
-    assessment: dict | None,
+    assessment: dict | None, positions: dict | None,
 ) -> str:
-    body = (_puts_section(rows) + _stress_section(stress) + _risk_section(risk, assessment)
-            + _gaps_section(results, stress, risk))
+    body = (_positions_section(positions, rows, assessment) + _puts_section(rows, "ig") + _stress_section(stress)
+            + _risk_section(risk, assessment) + _gaps_section(results, stress, risk, positions)
+            + _puts_section(rows, "ibkr"))
     return _email_document(f"Screener — {now:%d.%m.%Y %H:%M}", body)
 
 
 def build_screener_email(now: datetime, path, results: list[IndexResult]) -> tuple[str, str]:
-    """Betreff und HTML aus dem Praemienlauf und den zuletzt abgelegten Stress-, Risiko- und Einschaetzungsdaten."""
-    from eule.screener.store import find_assessment, find_risk, find_stress, read_json, read_run
+    """Betreff und HTML aus dem Praemienlauf und den zuletzt abgelegten Positions-, Stress-, Risiko- und
+    Einschaetzungsdaten. Positionen und Marktstress zaehlen nur mit dem Zeitstempel dieses Laufs."""
+    from eule.screener.store import find_assessment, find_positions, find_risk, find_stress, read_json, read_run
 
     rows = read_run(path) if path else []
     stress_path, risk_path, assessment_path = find_stress(), find_risk(), find_assessment()
     stress = read_json(stress_path) if stress_path else None
     if stress and stress["run_ts"] != now.isoformat(timespec="seconds"):
         stress = None
+    positions_path = find_positions()
+    positions = read_json(positions_path) if positions_path else None
+    if positions and positions["run_ts"] != now.isoformat(timespec="seconds"):
+        positions = None
     risk = read_json(risk_path) if risk_path else None
     assessment = read_json(assessment_path) if assessment_path else None
-    html = render_screener_email_html(now, rows, results, stress, risk, assessment)
-    return f"Screener {now:%d.%m.} — Praemien, Marktstress, Risikodaten", html
+    html = render_screener_email_html(now, rows, results, stress, risk, assessment, positions)
+    return f"Screener {now:%d.%m.} — IG-Positionen, Praemien, Marktstress, Risikodaten", html

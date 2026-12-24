@@ -68,6 +68,7 @@ _JSON_SUFFIX = ".json.gz"
 _RISK_PREFIX = "risk-"
 _ASSESSMENT_PREFIX = "assessment-"
 _STRESS_PREFIX = "stress-"
+_POSITIONS_PREFIX = "positions-"
 
 
 def _write_json(prefix: str, data: dict, run_ts: datetime, base_dir: Path | None) -> Path:
@@ -121,3 +122,13 @@ def write_stress(data: dict, run_ts: datetime, base_dir: Path | None = None) -> 
 def find_stress(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
     """Letzte Marktstress-Datei, optional die letzte eines Tages (YYYY-MM-DD)."""
     return _find_json(_STRESS_PREFIX, run_date, base_dir)
+
+
+def write_positions(data: dict, run_ts: datetime, base_dir: Path | None = None) -> Path:
+    """Schreibt die IG-Positionen eines Laufs als positions-YYYYMMDD-HHMMSS.json.gz."""
+    return _write_json(_POSITIONS_PREFIX, data, run_ts, base_dir)
+
+
+def find_positions(run_date: str | None = None, base_dir: Path | None = None) -> Path | None:
+    """Letzte Positionsdatei, optional die letzte eines Tages (YYYY-MM-DD)."""
+    return _find_json(_POSITIONS_PREFIX, run_date, base_dir)
